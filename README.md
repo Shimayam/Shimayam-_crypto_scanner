@@ -1,2 +1,45 @@
 # Shimayam-_crypto_scanner
-AI-powered crypto scanner for Binance,Hotcoin and WEEX. Tracks early altcoin opportunities, whale activity, unusual volume, liquidity movements, and LONG/SHORT trading setups with entry, stop-loss, and take-profit levels.
+import requests
+from datetime import datetime, timezone
+
+BINANCE_URL = "https://api.binance.com/api/v3/ticker/24hr"
+
+WATCHLIST = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT",
+    "XRPUSDT", "SUIUSDT", "TAOUSDT", "SEIUSDT",
+    "HYPEUSDT"
+]
+
+def scan_market():
+    print("SHIMAYAM CRYPTO SCANNER")
+    print("Scan time:", datetime.now(timezone.utc))
+
+    try:
+        response = requests.get(BINANCE_URL, timeout=20)
+        response.raise_for_status()
+        market_data = response.json()
+
+        for coin in market_data:
+            symbol = coin["symbol"]
+
+            if symbol not in WATCHLIST:
+                continue
+
+            change = float(coin["priceChangePercent"])
+            volume = float(coin["quoteVolume"])
+            price = float(coin["lastPrice"])
+
+            direction = "BULLISH WATCH" if change > 0 else "BEARISH WATCH"
+
+            print(
+                f"{symbol} | {direction} | "
+                f"Price: {price} | "
+                f"24h Change: {change:.2f}% | "
+                f"Volume: {volume:.0f} USDT"
+            )
+
+    except Exception as error:
+        print("Scanner error:", error)
+
+if __name__ == "__main__":
+    scan_market()
