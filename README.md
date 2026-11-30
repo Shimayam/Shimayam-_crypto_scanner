@@ -18,7 +18,7 @@ WATCHLIST = [
 
 def scan_market():
     print("=" * 60)
-    print("       SHIMAYAM CRYPTO SCANNER")
+    print("SHIMAYAM CRYPTO SCANNER")
     print("=" * 60)
 
     print("Scan time:", datetime.now(timezone.utc))
