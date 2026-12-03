@@ -1,7 +1,7 @@
 import requests
 from datetime import datetime, timezone
 
-BYBIT_URL = "https://api.bybit.com/v5/market/tickers"
+BYBIT_URL = "https://api.bytick.com/v5/market/tickers"
 
 WATCHLIST = [
 "BTCUSDT", "ETHUSDT", "SOLUSDT",
