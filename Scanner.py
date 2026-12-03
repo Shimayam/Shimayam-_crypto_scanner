@@ -1,7 +1,10 @@
 import requests
 from datetime import datetime, timezone
 
-BINANCE_URL = "https://api.binance.com/api/v3/ticker/24hr"
+      - name: Run Crypto Scanner
+        env:
+          EXCHANGE: bybit
+        run: python Scanner.py
 
 WATCHLIST = [
     "BTCUSDT", "ETHUSDT", "SOLUSDT",
@@ -18,10 +21,33 @@ def scan_market():
     print("Scan time:", datetime.now(timezone.utc))
 
     try:
-        response = requests.get(BINANCE_URL, timeout=20)
-        response.raise_for_status()
+        # BYBIT API
+BYBIT_URL = "https://api.bybit.com/v5/market/tickers"
 
-        market_data = response.json()
+response = requests.get(
+    BYBIT_URL,
+    params={"category": "linear"},
+    timeout=20
+)
+
+response.raise_for_status()
+
+data = response.json()
+
+if data["retCode"] != 0:
+    raise Exception(data["retMsg"])
+
+market_data = data["result"]["list"]
+
+for coin in market_data:
+    symbol = coin["symbol"]
+
+    if symbol not in WATCHLIST:
+        continue
+
+    change = float(coin["price24hPcnt"]) * 100
+    volume = float(coin["turnover24h"])
+    price = float(coin["lastPrice"])
 
         for coin in market_data:
             symbol = coin["symbol"]
