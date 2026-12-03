@@ -10,9 +10,9 @@ WATCHLIST = [
 ]
 
 def scan_market():
-print("=" * 60)
-print("SHIMAYAM CRYPTO SCANNER")
-print("=" * 60)
+    print("=" * 60)
+    print("SHIMAYAM CRYPTO SCANNER")
+    print("=" * 60)
 
 print("Exchange: BYBIT")
 print("Scan time:", datetime.now(timezone.utc))
@@ -59,5 +59,5 @@ try:
 except Exception as error:
     print("Scanner error:", error)
 
-if name == "main":
-scan_market()
+if __name__ == "__main__":
+    scan_market()
