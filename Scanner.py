@@ -1,75 +1,102 @@
 import requests
 from datetime import datetime, timezone
 
+# BYBIT API
 BYBIT_URL = "https://api.bybit.com/v5/market/tickers"
 
+# COINS TO MONITOR
 WATCHLIST = [
-"BTCUSDT", "ETHUSDT", "SOLUSDT",
-"BNBUSDT", "XRPUSDT", "SUIUSDT",
-"TAOUSDT", "SEIUSDT", "HYPEUSDT"
+    "BTCUSDT",
+    "ETHUSDT",
+    "SOLUSDT",
+    "BNBUSDT",
+    "XRPUSDT",
+    "SUIUSDT",
+    "TAOUSDT",
+    "SEIUSDT",
+    "HYPEUSDT"
 ]
 
+
 def scan_market():
+
     print("=" * 60)
     print("SHIMAYAM CRYPTO SCANNER")
+    print("EXCHANGE: BYBIT")
     print("=" * 60)
 
-print("Exchange: BYBIT")
-print("Scan time:", datetime.now(timezone.utc))
+    print("Scan time:", datetime.now(timezone.utc))
 
     try:
+
         response = requests.get(
             BYBIT_URL,
             params={"category": "linear"},
             headers={"User-Agent": "Mozilla/5.0"},
-            timeout=20
+            timeout=30
         )
 
         print("HTTP Status:", response.status_code)
-        print("Response:", response.text[:1000])
 
         response.raise_for_status()
 
         data = response.json()
-    
 
-    print("HTTP Status:", response.status_code)
-print("Response:", response.text[:1000])
+        if data.get("retCode") != 0:
+            print("Bybit API Error:", data.get("retMsg"))
+            return
 
-response.raise_for_status()
+        market_data = data["result"]["list"]
 
-    data = response.json()
+        found_coins = []
 
-    if data["retCode"] != 0:
-        raise Exception(data["retMsg"])
+        for coin in market_data:
 
-    market_data = data["result"]["list"]
+            symbol = coin["symbol"]
 
-    for coin in market_data:
-        symbol = coin["symbol"]
+            if symbol not in WATCHLIST:
+                continue
 
-        if symbol not in WATCHLIST:
-            continue
+            price = float(coin["lastPrice"])
 
-        change = float(coin["price24hPcnt"]) * 100
-        volume = float(coin["turnover24h"])
-        price = float(coin["lastPrice"])
+            change = float(coin["price24hPcnt"]) * 100
 
-        direction = (
-            "BULLISH WATCH" if change > 0
-            else "BEARISH WATCH" if change < 0
-            else "NEUTRAL"
-        )
+            volume = float(coin["turnover24h"])
 
-        print(
-            f"{symbol} | {direction} | "
-            f"Price: {price} | "
-            f"24h Change: {change:.2f}% | "
-            f"Volume: {volume:.0f} USDT"
-        )
+            direction = (
+                "BULLISH WATCH" if change > 0
+                else "BEARISH WATCH" if change < 0
+                else "NEUTRAL"
+            )
 
-except Exception as error:
-    print("Scanner error:", error)
+            found_coins.append(symbol)
+
+            print("-" * 60)
+            print("COIN:", symbol)
+            print("PRICE:", price)
+            print("24H CHANGE:", round(change, 2), "%")
+            print("24H TURNOVER:", round(volume, 2), "USDT")
+            print("MARKET DIRECTION:", direction)
+
+        missing = set(WATCHLIST) - set(found_coins)
+
+        if missing:
+            print("-" * 60)
+            print("COINS NOT FOUND:", ", ".join(sorted(missing)))
+
+        print("=" * 60)
+        print("SCAN COMPLETED")
+        print("=" * 60)
+
+    except requests.exceptions.HTTPError as error:
+        print("HTTP ERROR:", error)
+
+    except requests.exceptions.RequestException as error:
+        print("CONNECTION ERROR:", error)
+
+    except Exception as error:
+        print("SCANNER ERROR:", error)
+
 
 if __name__ == "__main__":
     scan_market()
