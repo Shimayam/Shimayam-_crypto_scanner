@@ -1,38 +1,35 @@
 import requests
 from datetime import datetime, timezone
 
-# BYBIT API
-BYBIT_URL = "https://api.bybit.com/v5/market/tickers"
+OKX_URL = "https://openapi.okx.com/api/v5/market/tickers"
 
-# COINS TO MONITOR
 WATCHLIST = [
-    "BTCUSDT",
-    "ETHUSDT",
-    "SOLUSDT",
-    "BNBUSDT",
-    "XRPUSDT",
-    "SUIUSDT",
-    "TAOUSDT",
-    "SEIUSDT",
-    "HYPEUSDT"
+    "BTC-USDT-SWAP",
+    "ETH-USDT-SWAP",
+    "SOL-USDT-SWAP",
+    "BNB-USDT-SWAP",
+    "XRP-USDT-SWAP",
+    "SUI-USDT-SWAP",
+    "TAO-USDT-SWAP",
+    "SEI-USDT-SWAP",
+    "HYPE-USDT-SWAP"
 ]
 
 
 def scan_market():
 
-    print("=" * 60)
+    print("=" * 65)
     print("SHIMAYAM CRYPTO SCANNER")
-    print("EXCHANGE: BYBIT")
-    print("=" * 60)
+    print("EXCHANGE: OKX")
+    print("=" * 65)
 
     print("Scan time:", datetime.now(timezone.utc))
 
     try:
-
         response = requests.get(
-            BYBIT_URL,
-            params={"category": "linear"},
-            headers={"User-Agent": "Mozilla/5.0"},
+            OKX_URL,
+            params={"instType": "SWAP"},
+            headers={"User-Agent": "Shimayam-Crypto-Scanner/1.0"},
             timeout=30
         )
 
@@ -40,63 +37,62 @@ def scan_market():
 
         response.raise_for_status()
 
-        data = response.json()
+        result = response.json()
 
-        if data.get("retCode") != 0:
-            print("Bybit API Error:", data.get("retMsg"))
-            return
-
-        market_data = data["result"]["list"]
-
-        found_coins = []
-
-        for coin in market_data:
-
-            symbol = coin["symbol"]
-
-            if symbol not in WATCHLIST:
-                continue
-
-            price = float(coin["lastPrice"])
-
-            change = float(coin["price24hPcnt"]) * 100
-
-            volume = float(coin["turnover24h"])
-
-            direction = (
-                "BULLISH WATCH" if change > 0
-                else "BEARISH WATCH" if change < 0
-                else "NEUTRAL"
+        if result.get("code") != "0":
+            raise Exception(
+                f"OKX API Error: {result.get('msg')}"
             )
 
-            found_coins.append(symbol)
+        market_data = {
+            item["instId"]: item
+            for item in result.get("data", [])
+        }
 
-            print("-" * 60)
-            print("COIN:", symbol)
-            print("PRICE:", price)
-            print("24H CHANGE:", round(change, 2), "%")
-            print("24H TURNOVER:", round(volume, 2), "USDT")
-            print("MARKET DIRECTION:", direction)
+        print("\nMARKET ANALYSIS")
+        print("-" * 65)
 
-        missing = set(WATCHLIST) - set(found_coins)
+        for symbol in WATCHLIST:
 
-        if missing:
-            print("-" * 60)
-            print("COINS NOT FOUND:", ", ".join(sorted(missing)))
+            ticker = market_data.get(symbol)
 
-        print("=" * 60)
-        print("SCAN COMPLETED")
-        print("=" * 60)
+            if not ticker:
+                print(f"{symbol}: DATA NOT AVAILABLE")
+                continue
 
-    except requests.exceptions.HTTPError as error:
-        print("HTTP ERROR:", error)
+            price = float(ticker["last"])
+            change = float(ticker["last"]) / float(ticker["open24h"]) - 1
+            change_percent = change * 100
+
+            volume = float(ticker["volCcy24h"])
+
+            print(f"\nCOIN: {symbol}")
+            print(f"Price: {price}")
+            print(f"24H Change: {change_percent:.2f}%")
+            print(f"24H Volume: {volume:.2f} USDT")
+
+            if change_percent > 3:
+                print("SIGNAL: BULLISH MOMENTUM")
+
+            elif change_percent < -3:
+                print("SIGNAL: BEARISH MOMENTUM")
+
+            else:
+                print("SIGNAL: NEUTRAL")
+
+        print("\n" + "=" * 65)
+        print("SCAN COMPLETED SUCCESSFULLY")
+        print("=" * 65)
 
     except requests.exceptions.RequestException as error:
-        print("CONNECTION ERROR:", error)
+        print("NETWORK ERROR:", error)
+        raise
 
     except Exception as error:
         print("SCANNER ERROR:", error)
+        raise
 
 
 if __name__ == "__main__":
     scan_market()
+    
