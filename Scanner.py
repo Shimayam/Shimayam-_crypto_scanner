@@ -24,7 +24,10 @@ try:
         timeout=20
     )
 
-    response.raise_for_status()
+    print("HTTP Status:", response.status_code)
+print("Response:", response.text[:1000])
+
+response.raise_for_status()
 
     data = response.json()
 
