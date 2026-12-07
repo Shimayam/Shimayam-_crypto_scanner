@@ -10,17 +10,20 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-            - name: Test OKX API Connection
-        run: |
-          python -c "import requests; u='https://openapi.okx.com/api/v5/market/tickers'; r=requests.get(u,params={'instType':'SWAP'},timeout=30); print('HTTP Status:',r.status_code); r.raise_for_status(); j=r.json(); print('API Code:',j.get('code')); print('Message:',j.get('msg')); d=[x for x in j.get('data',[]) if x.get('instId')=='BTC-USDT-SWAP']; print('BTC Ticker:',d[0] if d else 'BTC-USDT-SWAP not found'); assert j.get('code')=='0' and d, 'OKX API test failed'; print('OKX CONNECTION SUCCESSFUL')"
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install dependencies
+      - name: Install Dependencies
         run: pip install -r requirements.txt
+
+      - name: Test OKX API Connection
+        run: |
+          python -c "import requests; u='https://openapi.okx.com/api/v5/market/tickers'; r=requests.get(u,params={'instType':'SWAP'},timeout=30); print('HTTP Status:',r.status_code); r.raise_for_status(); j=r.json(); print('API Code:',j.get('code')); print('Message:',j.get('msg')); d=[x for x in j.get('data',[]) if x.get('instId')=='BTC-USDT-SWAP']; print('BTC Ticker:',d[0] if d else 'BTC-USDT-SWAP not found'); assert j.get('code')=='0' and d, 'OKX API test failed'; print('OKX CONNECTION SUCCESSFUL')"
 
       - name: Run Crypto Scanner
         run: python Scanner.py
