@@ -17,17 +17,20 @@ def scan_market():
 print("Exchange: BYBIT")
 print("Scan time:", datetime.now(timezone.utc))
 
-try:
-    response = requests.get(
-    BYBIT_URL,
-    params={"category": "linear"},
-    timeout=20
-)
+    try:
+        response = requests.get(
+            BYBIT_URL,
+            params={"category": "linear"},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=20
+        )
 
-print("HTTP Status:", response.status_code)
-print("Response:", response.text[:1000])
+        print("HTTP Status:", response.status_code)
+        print("Response:", response.text[:1000])
 
-response.raise_for_status()
+        response.raise_for_status()
+
+        data = response.json()
     )
 
     print("HTTP Status:", response.status_code)
