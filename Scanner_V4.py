@@ -300,12 +300,48 @@ def calculate_macd(values):
     if len(values) < 35:
         return None, None
 
-    ema12 = ema(values, 12)
-    ema26 = ema(values, 26)
+    def ema_series(data, period):
 
-    if ema12 is None or ema26 is None:
+        result = [None] * len(data)
+
+        if len(data) < period:
+            return result
+
+        multiplier = 2 / (period + 1)
+
+        current = sum(data[:period]) / period
+
+        result[period - 1] = current
+
+        for i in range(period, len(data)):
+
+            current = (
+                data[i] * multiplier
+                + current * (1 - multiplier)
+            )
+
+            result[i] = current
+
+        return result
+
+    short_ema = ema_series(values, 12)
+    long_ema = ema_series(values, 26)
+
+    macd_values = []
+
+    for i in range(len(values)):
+
+        if short_ema[i] is not None and long_ema[i] is not None:
+
+            macd_values.append(
+                short_ema[i] - long_ema[i]
+            )
+
+    if len(macd_values) < 9:
         return None, None
 
-    macd_line = ema12 - ema26
+    signal_line = ema(macd_values, 9)
+    macd_line = macd_values[-1]
 
+    return macd_line, signal_line
     # Calculate MAC
