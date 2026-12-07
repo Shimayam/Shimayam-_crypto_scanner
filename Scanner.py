@@ -31,7 +31,7 @@ print("Scan time:", datetime.now(timezone.utc))
         response.raise_for_status()
 
         data = response.json()
-    )
+    
 
     print("HTTP Status:", response.status_code)
 print("Response:", response.text[:1000])
