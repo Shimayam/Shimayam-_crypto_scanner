@@ -1,7 +1,7 @@
 import requests
 from datetime import datetime, timezone
 
-BYBIT_URL = "https://api.bytick.com/v5/market/tickers"
+BYBIT_URL = "https://api.bybit.com/v5/market/tickers"
 
 WATCHLIST = [
 "BTCUSDT", "ETHUSDT", "SOLUSDT",
@@ -19,9 +19,15 @@ print("Scan time:", datetime.now(timezone.utc))
 
 try:
     response = requests.get(
-        BYBIT_URL,
-        params={"category": "linear"},
-        timeout=20
+    BYBIT_URL,
+    params={"category": "linear"},
+    timeout=20
+)
+
+print("HTTP Status:", response.status_code)
+print("Response:", response.text[:1000])
+
+response.raise_for_status()
     )
 
     print("HTTP Status:", response.status_code)
