@@ -299,4 +299,1081 @@ def calculate_rsi(values, period=14):
     ]
 
     average_gain = sum(gains[:period]) / period
-    average
+    average_loss = sum(losses[:period]) / period
+
+    for index in range(period, len(changes)):
+
+        average_gain = (
+            average_gain * (period - 1)
+            + gains[index]
+        ) / period
+
+        average_loss = (
+            average_loss * (period - 1)
+            + losses[index]
+        ) / period
+
+    if average_loss == 0:
+        return 100.0
+
+    if average_gain == 0:
+        return 0.0
+
+    relative_strength = average_gain / average_loss
+
+    return 100.0 - (
+        100.0 / (1.0 + relative_strength)
+    )
+
+
+def calculate_macd(values):
+
+    fast = ema_series(values, 12)
+    slow = ema_series(values, 26)
+
+    if not fast or not slow:
+        return None, None
+
+    macd_values = [
+        fast[i] - slow[i]
+        for i in range(len(values))
+        if fast[i] is not None and slow[i] is not None
+    ]
+
+    signal_values = ema_series(
+        macd_values,
+        9
+    )
+
+    if not signal_values:
+        return None, None
+
+    return (
+        macd_values[-1],
+        signal_values[-1]
+    )
+
+
+def calculate_atr(candles, period=14):
+
+    if len(candles) <= period:
+        return None
+
+    true_ranges = []
+
+    for index in range(1, len(candles)):
+
+        current = candles[index]
+        previous = candles[index - 1]
+
+        true_ranges.append(max(
+
+            current["high"] - current["low"],
+
+            abs(
+                current["high"] - previous["close"]
+            ),
+
+            abs(
+                current["low"] - previous["close"]
+            ),
+
+        ))
+
+    if len(true_ranges) < period:
+        return None
+
+    # Wilder-style smoothing, initialized with a simple average.
+    atr = sum(true_ranges[:period]) / period
+
+    for true_range in true_ranges[period:]:
+
+        atr = (
+            (atr * (period - 1))
+            + true_range
+        ) / period
+
+    return atr
+
+
+# ============================================================
+#                    MARKET STRUCTURE
+# ============================================================
+
+def analyze_timeframe(candles):
+
+    closes = [
+        item["close"]
+        for item in candles
+    ]
+
+    highs = [
+        item["high"]
+        for item in candles
+    ]
+
+    lows = [
+        item["low"]
+        for item in candles
+    ]
+
+    volumes = [
+        item["volume"]
+        for item in candles
+    ]
+
+    ema20 = ema_series(closes, 20)
+    ema50 = ema_series(closes, 50)
+    ema200 = ema_series(closes, 200)
+
+    if not ema20 or not ema50 or not ema200:
+        return None
+
+    rsi = calculate_rsi(closes)
+
+    macd, macd_signal = calculate_macd(closes)
+
+    atr = calculate_atr(candles)
+
+    if any(
+        value is None
+        for value in (rsi, macd, macd_signal, atr)
+    ):
+        return None
+
+    if atr <= 0:
+        return None
+
+    price = closes[-1]
+    current = candles[-1]
+    previous_close = closes[-2]
+
+    # Structural reference excludes the latest completed candle.
+    previous_high = max(
+        highs[-(STRUCTURE_LOOKBACK + 1):-1]
+    )
+
+    previous_low = min(
+        lows[-(STRUCTURE_LOOKBACK + 1):-1]
+    )
+
+    # A breakout requires a close crossing the reference level.
+    bullish_bos = (
+        previous_close <= previous_high
+        and price > previous_high
+    )
+
+    bearish_bos = (
+        previous_close >= previous_low
+        and price < previous_low
+    )
+
+    # A sweep is a wick beyond a level followed by a close back inside.
+    bullish_sweep = (
+        current["low"] < previous_low
+        and price > previous_low
+        and not bullish_bos
+    )
+
+    bearish_sweep = (
+        current["high"] > previous_high
+        and price < previous_high
+        and not bearish_bos
+    )
+
+    average_volume = sum(
+        volumes[-21:-1]
+    ) / 20
+
+    volume_ratio = (
+        volumes[-1] / average_volume
+        if average_volume > 0 else 0.0
+    )
+
+    candle_body = (
+        current["close"] - current["open"]
+    )
+
+    bullish_candle = (
+        candle_body > 0
+        and candle_body >= atr * 0.25
+    )
+
+    bearish_candle = (
+        candle_body < 0
+        and abs(candle_body) >= atr * 0.25
+    )
+
+    current_ema20 = ema20[-1]
+    current_ema50 = ema50[-1]
+    current_ema200 = ema200[-1]
+
+    bullish_trend = (
+        price > current_ema20
+        and current_ema20 > current_ema50
+        and current_ema50 > current_ema200
+    )
+
+    bearish_trend = (
+        price < current_ema20
+        and current_ema20 < current_ema50
+        and current_ema50 < current_ema200
+    )
+
+    return {
+
+        "price": price,
+
+        "ema20": current_ema20,
+        "ema50": current_ema50,
+        "ema200": current_ema200,
+
+        "rsi": rsi,
+
+        "macd": macd,
+        "macd_signal": macd_signal,
+
+        "atr": atr,
+
+        "previous_high": previous_high,
+        "previous_low": previous_low,
+
+        "bullish_bos": bullish_bos,
+        "bearish_bos": bearish_bos,
+
+        "bullish_sweep": bullish_sweep,
+        "bearish_sweep": bearish_sweep,
+
+        "volume_ratio": volume_ratio,
+
+        "bullish_candle": bullish_candle,
+        "bearish_candle": bearish_candle,
+
+        "bullish_trend": bullish_trend,
+        "bearish_trend": bearish_trend,
+
+    }
+
+
+# ============================================================
+#                    BITCOIN MARKET FILTER
+# ============================================================
+
+def determine_btc_bias(data):
+
+    one_hour = data.get(
+        ("BTC-USDT-SWAP", "1H")
+    )
+
+    four_hour = data.get(
+        ("BTC-USDT-SWAP", "4H")
+    )
+
+    if not one_hour or not four_hour:
+        return "UNKNOWN"
+
+    one = analyze_timeframe(one_hour)
+    four = analyze_timeframe(four_hour)
+
+    if not one or not four:
+        return "UNKNOWN"
+
+    if (
+        one["bullish_trend"]
+        and four["bullish_trend"]
+    ):
+        return "BULLISH"
+
+    if (
+        one["bearish_trend"]
+        and four["bearish_trend"]
+    ):
+        return "BEARISH"
+
+    return "NEUTRAL"
+
+
+# ============================================================
+#                    SIGNAL SCORING
+# ============================================================
+
+def calculate_score(
+    direction,
+    entry,
+    one_hour,
+    four_hour,
+    btc_bias
+):
+
+    score = 0
+
+    if direction == "LONG":
+
+        score += (
+            10 if entry["ema20"] > entry["ema50"] else 0
+        )
+
+        score += (
+            10 if entry["ema50"] > entry["ema200"] else 0
+        )
+
+        score += (
+            8 if 50 <= entry["rsi"] <= 68 else 0
+        )
+
+        score += (
+            10 if entry["macd"] > entry["macd_signal"] else 0
+        )
+
+        # BOS and sweep are mutually exclusive;
+        # award only one structure score.
+        if (
+            entry["bullish_bos"]
+            or entry["bullish_sweep"]
+        ):
+            score += 12
+
+        score += (
+            8 if entry["volume_ratio"] >= 1.2 else 0
+        )
+
+        score += (
+            5 if entry["bullish_candle"] else 0
+        )
+
+        score += (
+            8 if one_hour["bullish_trend"] else 0
+        )
+
+        score += (
+            8 if four_hour["bullish_trend"] else 0
+        )
+
+        if btc_bias == "BULLISH":
+            score += 9
+
+        elif btc_bias == "NEUTRAL":
+            score += 4
+
+        elif btc_bias == "UNKNOWN":
+            score += 2
+
+        elif btc_bias == "BEARISH":
+            score -= 8
+
+    else:
+
+        score += (
+            10 if entry["ema20"] < entry["ema50"] else 0
+        )
+
+        score += (
+            10 if entry["ema50"] < entry["ema200"] else 0
+        )
+
+        score += (
+            8 if 32 <= entry["rsi"] <= 50 else 0
+        )
+
+        score += (
+            10 if entry["macd"] < entry["macd_signal"] else 0
+        )
+
+        if (
+            entry["bearish_bos"]
+            or entry["bearish_sweep"]
+        ):
+            score += 12
+
+        score += (
+            8 if entry["volume_ratio"] >= 1.2 else 0
+        )
+
+        score += (
+            5 if entry["bearish_candle"] else 0
+        )
+
+        score += (
+            8 if one_hour["bearish_trend"] else 0
+        )
+
+        score += (
+            8 if four_hour["bearish_trend"] else 0
+        )
+
+        if btc_bias == "BEARISH":
+            score += 9
+
+        elif btc_bias == "NEUTRAL":
+            score += 4
+
+        elif btc_bias == "UNKNOWN":
+            score += 2
+
+        elif btc_bias == "BULLISH":
+            score -= 8
+
+    return max(
+        0,
+        min(score, 100)
+    )
+
+
+# ============================================================
+#                    ENTRY AND RISK MANAGEMENT
+# ============================================================
+
+def calculate_trade_levels(direction, entry):
+
+    price = entry["price"]
+    atr = entry["atr"]
+
+    if direction == "LONG":
+
+        if entry["bullish_bos"]:
+            reference = entry["previous_high"]
+
+        elif entry["bullish_sweep"]:
+            reference = entry["previous_low"]
+
+        else:
+            return None
+
+        # Reject chasing a move that is already too extended.
+        if price - reference > MAX_ENTRY_DISTANCE_ATR * atr:
+            return None
+
+        entry_low = reference - 0.05 * atr
+        entry_high = reference + 0.15 * atr
+
+        entry_mid = (
+            entry_low + entry_high
+        ) / 2
+
+        structural_stop = (
+            entry["previous_low"] - 0.10 * atr
+        )
+
+        volatility_stop = (
+            entry_low - 0.80 * atr
+        )
+
+        stop_loss = min(
+            structural_stop,
+            volatility_stop
+        )
+
+        risk = entry_mid - stop_loss
+
+        if risk <= 0 or risk > MAX_STOP_DISTANCE_ATR * atr:
+            return None
+
+        tp1 = entry_mid + risk * 1.5
+        tp2 = entry_mid + risk * 2.5
+
+    else:
+
+        if entry["bearish_bos"]:
+            reference = entry["previous_low"]
+
+        elif entry["bearish_sweep"]:
+            reference = entry["previous_high"]
+
+        else:
+            return None
+
+        if reference - price > MAX_ENTRY_DISTANCE_ATR * atr:
+            return None
+
+        entry_low = reference - 0.15 * atr
+        entry_high = reference + 0.05 * atr
+
+        entry_mid = (
+            entry_low + entry_high
+        ) / 2
+
+        structural_stop = (
+            entry["previous_high"] + 0.10 * atr
+        )
+
+        volatility_stop = (
+            entry_high + 0.80 * atr
+        )
+
+        stop_loss = max(
+            structural_stop,
+            volatility_stop
+        )
+
+        risk = stop_loss - entry_mid
+
+        if risk <= 0 or risk > MAX_STOP_DISTANCE_ATR * atr:
+            return None
+
+        tp1 = entry_mid - risk * 1.5
+        tp2 = entry_mid - risk * 2.5
+
+    if not all(
+        math.isfinite(value) and value > 0
+        for value in (
+            entry_low,
+            entry_high,
+            stop_loss,
+            tp1,
+            tp2
+        )
+    ):
+        return None
+
+    if entry_low >= entry_high:
+        return None
+
+    # Ensure targets are on the correct side and reward/risk is valid.
+    if direction == "LONG":
+
+        if not (
+            stop_loss < entry_mid < tp1 < tp2
+        ):
+            return None
+
+    else:
+
+        if not (
+            tp2 < tp1 < entry_mid < stop_loss
+        ):
+            return None
+
+    actual_rr = (
+        abs(tp1 - entry_mid)
+        / abs(entry_mid - stop_loss)
+    )
+
+    if actual_rr < MIN_RR_TP1:
+        return None
+
+    return {
+
+        "entry_low": entry_low,
+        "entry_high": entry_high,
+
+        "entry_mid": entry_mid,
+
+        "stop_loss": stop_loss,
+
+        "tp1": tp1,
+        "tp2": tp2,
+
+        "reference": reference,
+
+        "risk_percent": (
+            abs(entry_mid - stop_loss) / entry_mid
+        ) * 100,
+
+        "rr_tp1": actual_rr,
+
+    }
+
+
+# ============================================================
+#                    SIGNAL GENERATION
+# ============================================================
+
+def generate_signal(symbol, data, btc_bias):
+
+    fifteen = data.get((symbol, "15m"))
+    one_hour = data.get((symbol, "1H"))
+    four_hour = data.get((symbol, "4H"))
+
+    if not fifteen or not one_hour or not four_hour:
+        return None
+
+    entry = analyze_timeframe(fifteen)
+    one = analyze_timeframe(one_hour)
+    four = analyze_timeframe(four_hour)
+
+    if not entry or not one or not four:
+        return None
+
+    if (
+        one["bullish_trend"]
+        and four["bullish_trend"]
+    ):
+
+        direction = "LONG"
+
+        if not (
+            entry["bullish_bos"]
+            or entry["bullish_sweep"]
+        ):
+            return None
+
+        # Do not buy a severely overbought 15m impulse.
+        if entry["rsi"] > 72:
+            return None
+
+        if not (
+            entry["bullish_candle"]
+            or entry["bullish_sweep"]
+        ):
+            return None
+
+    elif (
+        one["bearish_trend"]
+        and four["bearish_trend"]
+    ):
+
+        direction = "SHORT"
+
+        if not (
+            entry["bearish_bos"]
+            or entry["bearish_sweep"]
+        ):
+            return None
+
+        # Do not short a severely oversold 15m impulse.
+        if entry["rsi"] < 28:
+            return None
+
+        if not (
+            entry["bearish_candle"]
+            or entry["bearish_sweep"]
+        ):
+            return None
+
+    else:
+        return None
+
+    score = calculate_score(
+        direction,
+        entry,
+        one,
+        four,
+        btc_bias
+    )
+
+    if score < MINIMUM_SCORE:
+        return None
+
+    levels = calculate_trade_levels(
+        direction,
+        entry
+    )
+
+    if not levels:
+        return None
+
+    # Entry zone must remain reasonably close to the current market.
+    zone_distance = min(
+        abs(entry["price"] - levels["entry_low"]),
+        abs(entry["price"] - levels["entry_high"]),
+    )
+
+    if zone_distance > MAX_ENTRY_DISTANCE_ATR * entry["atr"]:
+        return None
+
+    return {
+
+        "symbol": symbol,
+
+        "direction": direction,
+
+        "score": score,
+
+        "price": entry["price"],
+
+        "entry_low": levels["entry_low"],
+        "entry_high": levels["entry_high"],
+
+        "stop_loss": levels["stop_loss"],
+
+        "tp1": levels["tp1"],
+        "tp2": levels["tp2"],
+
+        "rsi": entry["rsi"],
+
+        "volume_ratio": entry["volume_ratio"],
+
+        "risk_percent": levels["risk_percent"],
+
+        "rr_tp1": levels["rr_tp1"],
+
+        "structure": (
+            "BOS" if (
+                entry["bullish_bos"]
+                or entry["bearish_bos"]
+            ) else "LIQUIDITY SWEEP"
+        ),
+
+        "btc_bias": btc_bias,
+
+    }
+
+
+# ============================================================
+#                    CSV SIGNAL HISTORY
+# ============================================================
+
+def save_signals(signals):
+
+    fields = [
+
+        "timestamp",
+        "symbol",
+        "direction",
+        "score",
+        "price",
+        "entry_low",
+        "entry_high",
+        "stop_loss",
+        "tp1",
+        "tp2",
+        "rsi",
+        "volume_ratio",
+        "risk_percent",
+        "rr_tp1",
+        "structure",
+        "btc_bias",
+
+    ]
+
+    file_exists = os.path.exists(CSV_FILE)
+
+    with open(
+        CSV_FILE,
+        "a",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        writer = csv.DictWriter(
+            file,
+            fieldnames=fields
+        )
+
+        if not file_exists or os.path.getsize(CSV_FILE) == 0:
+            writer.writeheader()
+
+        timestamp = datetime.now(
+            timezone.utc
+        ).isoformat()
+
+        for signal in signals:
+
+            row = {
+                key: signal.get(key)
+                for key in fields
+            }
+
+            row["timestamp"] = timestamp
+
+            writer.writerow(row)
+
+
+# ============================================================
+#                    MAIN SCANNER
+# ============================================================
+
+def main():
+
+    print("=" * 72)
+
+    print("                 SHIMAYAM CRYPTO SCANNER")
+
+    print("                              V4.3")
+
+    print("=" * 72)
+
+    print("EXCHANGE: OKX")
+    print("MARKETS: TOP 50 USDT PERPETUAL")
+    print("TIMEFRAMES: 15M | 1H | 4H")
+
+    print("INDICATORS: RSI | MACD | EMA | WILDER ATR")
+
+    print("STRUCTURE: BREAK OF STRUCTURE | LIQUIDITY SWEEPS")
+
+    print("FILTERS: BTC BIAS | VOLUME | OVEREXTENSION")
+
+    print("RISK: VALIDATED STOP LOSS | 1.5R / 2.5R TARGETS")
+
+    print("MINIMUM QUALITY SCORE:", MINIMUM_SCORE)
+
+    print(
+        "SCAN TIME:",
+        datetime.now(timezone.utc).isoformat()
+    )
+
+    try:
+
+        metadata = load_instrument_metadata()
+
+        symbols = discover_markets()
+
+    except Exception as error:
+
+        print("\nINITIALIZATION FAILED:", error)
+        return
+
+    if not symbols:
+
+        print("NO ELIGIBLE MARKETS FOUND.")
+        return
+
+    all_symbols = list(symbols)
+
+    if "BTC-USDT-SWAP" not in all_symbols:
+        all_symbols.append("BTC-USDT-SWAP")
+
+    tasks = [
+        (symbol, timeframe)
+        for symbol in all_symbols
+        for timeframe in TIMEFRAMES
+    ]
+
+    data = {}
+    failures = []
+
+    print("\nCOLLECTING MULTI-TIMEFRAME DATA")
+
+    print("TOTAL CANDLE REQUESTS:", len(tasks))
+
+    completed = 0
+
+    with ThreadPoolExecutor(
+        max_workers=MAX_WORKERS
+    ) as executor:
+
+        future_map = {
+
+            executor.submit(
+                fetch_candles,
+                symbol,
+                timeframe
+            ): (symbol, timeframe)
+
+            for symbol, timeframe in tasks
+
+        }
+
+        for future in as_completed(future_map):
+
+            symbol, timeframe = future_map[future]
+
+            completed += 1
+
+            try:
+
+                data[(symbol, timeframe)] = future.result()
+
+            except Exception as error:
+
+                failures.append(
+                    (symbol, timeframe, str(error))
+                )
+
+            if completed % 10 == 0 or completed == len(tasks):
+
+                print(
+                    f"PROCESSED: {completed}/{len(tasks)}"
+                )
+
+    print("\nDATA COLLECTION COMPLETE")
+
+    print("SUCCESSFUL:", len(data))
+
+    print("FAILED:", len(failures))
+
+    if failures:
+
+        print("\nFAILED MARKET DIAGNOSTICS")
+
+        for symbol, timeframe, error in failures:
+
+            print(
+                f"{symbol} | {timeframe} | {error}"
+            )
+
+    btc_bias = determine_btc_bias(data)
+
+    print("\nBTC MARKET BIAS:", btc_bias)
+
+    print("\nANALYSING QUALIFIED OPPORTUNITIES")
+
+    signals = []
+
+    for symbol in symbols:
+
+        signal = generate_signal(
+            symbol,
+            data,
+            btc_bias
+        )
+
+        if signal:
+            signals.append(signal)
+
+    signals.sort(
+        key=lambda item: item["score"],
+        reverse=True
+    )
+
+    signals = signals[:MAX_SIGNALS]
+
+    print("\n" + "=" * 72)
+
+    print("                  TOP QUALIFIED OPPORTUNITIES")
+
+    print("=" * 72)
+
+    if not signals:
+
+        print("\nNO QUALIFIED SETUPS FOUND.")
+
+        print(
+            "The scanner is filtering out setups that fail its rules."
+        )
+
+    else:
+
+        for index, signal in enumerate(
+            signals,
+            start=1
+        ):
+
+            tick = metadata.get(
+                signal["symbol"],
+                {}
+            ).get("tick_size")
+
+            print("\n" + "-" * 54)
+
+            print(
+                f"OPPORTUNITY #{index}: {signal['symbol']}"
+            )
+
+            print(
+                "DIRECTION:",
+                signal["direction"]
+            )
+
+            print(
+                "QUALITY SCORE:",
+                f"{signal['score']}/100"
+            )
+
+            print(
+                "STRUCTURE:",
+                signal["structure"]
+            )
+
+            print(
+                "CURRENT PRICE:",
+                fmt_price(signal["price"], tick)
+            )
+
+            print(
+                "ENTRY ZONE:",
+                fmt_price(signal["entry_low"], tick),
+                "-",
+                fmt_price(signal["entry_high"], tick)
+            )
+
+            print(
+                "STOP LOSS:",
+                fmt_price(signal["stop_loss"], tick)
+            )
+
+            print(
+                "TAKE PROFIT 1:",
+                fmt_price(signal["tp1"], tick)
+            )
+
+            print(
+                "TAKE PROFIT 2:",
+                fmt_price(signal["tp2"], tick)
+            )
+
+            print(
+                "RSI:",
+                round(signal["rsi"], 2)
+            )
+
+            print(
+                "VOLUME RATIO:",
+                round(signal["volume_ratio"], 2),
+                "x"
+            )
+
+            print(
+                "ESTIMATED STOP RISK:",
+                round(signal["risk_percent"], 2),
+                "%"
+            )
+
+            print(
+                "TP1 RISK/REWARD:",
+                f"1:{signal['rr_tp1']:.2f}"
+            )
+
+            print(
+                "BTC BIAS:",
+                signal["btc_bias"]
+            )
+
+    try:
+
+        save_signals(signals)
+
+        print(
+            "\nSIGNAL HISTORY: saved to",
+            CSV_FILE
+        )
+
+    except Exception as error:
+
+        print(
+            "\nCSV HISTORY WARNING:",
+            error
+        )
+
+    print("\n" + "=" * 72)
+
+    print("                       SCAN SUMMARY")
+
+    print("=" * 72)
+
+    print("MARKETS SELECTED:", len(symbols))
+
+    print("TIMEFRAMES PER MARKET:", len(TIMEFRAMES))
+
+    print("SUCCESSFUL CANDLE SETS:", len(data))
+
+    print("FAILED CANDLE SETS:", len(failures))
+
+    print("QUALIFIED SIGNALS:", len(signals))
+
+    print("PUBLISHED SIGNALS:", len(signals))
+
+    print("MINIMUM QUALITY SCORE:", MINIMUM_SCORE)
+
+    print("VERSION:", VERSION)
+
+    print("\nSCAN COMPLETED.")
+
+    print("=" * 72)
+
+    print(
+        "NOTICE: Scores are rule-based filters, not probabilities or guarantees."
+    )
+
+    print(
+        "Confirm live price, liquidity, fees and execution before any trade."
+    )
+
+
+# ============================================================
+#                    PROGRAM ENTRY POINT
+# ============================================================
+
+if __name__ == "__main__":
+
+    main()
