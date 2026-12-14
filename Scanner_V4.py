@@ -1,7 +1,5 @@
 
-
-            
-    import csv
+import csv
 import math
 import os
 import threading
