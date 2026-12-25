@@ -16,8 +16,9 @@ import Scanner_V4_6 as scanner
 BASE = "https://www.okx.com"
 BAR_MS = {"15m": 15 * 60 * 1000, "1H": 60 * 60 * 1000, "4H": 4 * 60 * 60 * 1000}
 MARKETS_TO_TEST = 8
-HISTORY_LIMIT = 1000
-BACKTEST_DAYS = 7
+HISTORY_LIMITS = {"15m": 1700, "1H": 300, "4H": 300}
+SIGNAL_WINDOW_DAYS = 7
+MATURITY_LAG_DAYS = 7
 ENTRY_TIMEOUT_HOURS = 24
 MAX_HOLD_DAYS = 7
 REQUEST_TIMEOUT = 20
@@ -29,7 +30,8 @@ def fetch_history(symbol, bar):
     rows_by_time = {}
     cursor = None
     oldest_seen = None
-    for _ in range(HISTORY_LIMIT // 100):
+    history_limit = HISTORY_LIMITS[bar]
+    for _ in range((history_limit + 99) // 100):
         params = {"instId": symbol, "bar": bar, "limit": "100"}
         if cursor is not None:
             params["after"] = str(cursor)
@@ -63,12 +65,12 @@ def fetch_history(symbol, bar):
         if oldest_seen is not None and page_oldest >= oldest_seen:
             break
         oldest_seen = page_oldest
-        if len(rows_by_time) >= HISTORY_LIMIT or page_oldest <= 0:
+        if len(rows_by_time) >= history_limit or page_oldest <= 0:
             break
         cursor = page_oldest
         time.sleep(0.06)
     candles = [rows_by_time[key] for key in sorted(rows_by_time)]
-    return candles[-HISTORY_LIMIT:]
+    return candles[-history_limit:]
 
 def slice_asof(candles, bar, close_time_ms, limit=300):
     duration = BAR_MS[bar]
@@ -85,15 +87,18 @@ def simulate_signal(signal, future_candles, signal_close_ms):
     tp2 = float(signal["tp2"])
     entry_deadline = signal_close_ms + ENTRY_TIMEOUT_HOURS * 60 * 60 * 1000
     expiry = signal_close_ms + MAX_HOLD_DAYS * 24 * 60 * 60 * 1000
+    observed_rows = [c for c in future_candles if c["time"] <= expiry]
+    observed_through_ms = max(
+        (c["time"] + BAR_MS["15m"] for c in observed_rows),
+        default=signal_close_ms,
+    )
     entered = False
     tp1_seen = False
     entry_time = ""
-    for candle in future_candles:
+    for candle in observed_rows:
         stamp = candle["time"]
         if stamp <= signal_close_ms:
             continue
-        if stamp > expiry:
-            break
         high, low = candle["high"], candle["low"]
         if not entered:
             if stamp > entry_deadline:
@@ -123,12 +128,17 @@ def simulate_signal(signal, future_candles, signal_close_ms):
         if tp1_hit:
             tp1_seen = True
     if not entered:
-        return {"outcome": "NO_ENTRY", "r_multiple": None, "entry_time": ""}
-    return {
-        "outcome": "TP1_ONLY_OR_OPEN_AT_EXPIRY" if tp1_seen else "OPEN_AT_EXPIRY",
-        "r_multiple": None,
-        "entry_time": entry_time,
-    }
+        outcome = (
+            "NO_ENTRY"
+            if observed_through_ms >= entry_deadline
+            else "RIGHT_CENSORED_ENTRY_WINDOW"
+        )
+        return {"outcome": outcome, "r_multiple": None, "entry_time": ""}
+    if observed_through_ms < expiry:
+        outcome = "RIGHT_CENSORED_TP1_ONLY" if tp1_seen else "RIGHT_CENSORED_OPEN_POSITION"
+    else:
+        outcome = "TP1_ONLY_AT_EXPIRY" if tp1_seen else "OPEN_AT_EXPIRY"
+    return {"outcome": outcome, "r_multiple": None, "entry_time": entry_time}
 
 def main():
     print("=" * 68)
@@ -153,7 +163,8 @@ def main():
                 raise RuntimeError(f"Insufficient {bar} history for {symbol}: {len(candles)}")
 
     now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-    start_ms = now_ms - BACKTEST_DAYS * 24 * 60 * 60 * 1000
+    start_ms = now_ms - (SIGNAL_WINDOW_DAYS + MATURITY_LAG_DAYS) * 24 * 60 * 60 * 1000
+    signal_end_ms = now_ms - MATURITY_LAG_DAYS * 24 * 60 * 60 * 1000
     trades = []
     last_signal_close = {}
     # Match the live workflow's 30-minute schedule and five-signal cap.
@@ -243,7 +254,9 @@ def main():
         "version": "4.7.0",
         "run_time_utc": datetime.now(timezone.utc).isoformat(),
         "markets_tested_excluding_btc": len(symbols) - 1,
-        "backtest_days": BACKTEST_DAYS,
+        "signal_window_days": SIGNAL_WINDOW_DAYS,
+        "maturity_lag_days": MATURITY_LAG_DAYS,
+        "maximum_trade_observation_days": MAX_HOLD_DAYS,
         "qualified_signals": len(trades),
         "resolved_unambiguous_trades": len(resolved),
         "tp2_wins": len(wins),
@@ -252,8 +265,12 @@ def main():
         "gross_profit_factor": round(gross_profit_r / gross_loss_r, 4) if gross_loss_r else (None if not wins else "NO_LOSSES_IN_SAMPLE"),
         "gross_expectancy_r_per_resolved_trade": round(sum(float(t["r_multiple"]) for t in resolved) / len(resolved), 4) if resolved else None,
         "no_entry": sum(t["outcome"] == "NO_ENTRY" for t in trades),
+        "right_censored": sum(t["outcome"].startswith("RIGHT_CENSORED") for t in trades),
         "ambiguous": sum(t["outcome"].startswith("AMBIGUOUS") for t in trades),
-        "tp1_only_or_open": sum(t["outcome"] in ("TP1_ONLY_OR_OPEN_AT_EXPIRY", "OPEN_AT_EXPIRY") for t in trades),
+        "tp1_only_or_open": sum(t["outcome"] in (
+            "TP1_ONLY_AT_EXPIRY", "OPEN_AT_EXPIRY",
+            "RIGHT_CENSORED_TP1_ONLY", "RIGHT_CENSORED_OPEN_POSITION"
+        ) for t in trades),
         "stop_after_tp1_unmodeled": sum(t["outcome"] == "STOP_AFTER_TP1_UNMODELED" for t in trades),
         "assumptions": [
             "Signals evaluated at completed 15m candle close only.",
@@ -264,7 +281,10 @@ def main():
             "TP1 partial exits are not assigned a realized R because position-sizing and stop-management rules are not defined.",
             "Results are gross of trading fees, funding, spread and slippage.",
             "Universe uses the current top liquid OKX markets, creating survivorship/universe-selection bias.",
-            "Seven-day sample is an initial diagnostic, not evidence of a durable edge."
+            "Signals are sampled from a seven-day window ending seven days before the run, so the full seven-day outcome window can mature.",
+            "A 60-minute same-symbol cooldown prevents overlapping hypothetical positions.",
+            "Current top-eight liquid markets are tested, not the complete historical top-50 universe."
+
         ],
     }
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
