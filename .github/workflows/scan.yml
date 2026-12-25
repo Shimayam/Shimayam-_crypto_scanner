@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '*/30 * * * *'
+    - cron: '17 2 * * 1'
 
 permissions:
   contents: write
@@ -45,6 +46,7 @@ jobs:
         run: python Scanner_V4_6.py
 
       - name: Run V4.7 Historical Walk-Forward Backtest
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 2 * * 1'
         continue-on-error: true
         run: python historical_backtest.py
 
