@@ -18,7 +18,7 @@ import requests
 #          ADVANCED MARKET STRUCTURE INTELLIGENCE
 # ============================================================
 
-VERSION = "4.6.1"
+VERSION = "4.7.0"
 
 BASE_URLS = [
     "https://www.okx.com",
@@ -1379,7 +1379,7 @@ def main():
 
     print("                 SHIMAYAM CRYPTO SCANNER")
 
-    print("                              V4.6.1")
+    print("                              V4.7.0")
 
     print("=" * 72)
 
