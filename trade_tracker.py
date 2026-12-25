@@ -165,7 +165,9 @@ def process_record(record, rows, now):
             record["status"] = "STOP_AFTER_TP1" if prior_tp1 else "STOP_BEFORE_TP1"
             record["final_time"] = ts.isoformat()
             record["final_result"] = record["status"]
-            record["r_multiple"] = "0.5R" if prior_tp1 else "-1R"
+            record["r_multiple"] = "NOT_CALCULATED" if prior_tp1 else "-1R"
+            if prior_tp1:
+                record["resolution_note"] = "TP1 was reached before stop; realized R depends on partial-exit and stop-management rules"
             return
         if tp2_hit:
             if not record["tp1_time"]:
@@ -173,7 +175,7 @@ def process_record(record, rows, now):
             record["status"] = "TP2"
             record["final_time"] = ts.isoformat()
             record["final_result"] = "TP2"
-            record["r_multiple"] = "2.0R"
+            record["r_multiple"] = "2.5R"
             return
         if tp1_hit and not record["tp1_time"]:
             record["tp1_time"] = ts.isoformat()
