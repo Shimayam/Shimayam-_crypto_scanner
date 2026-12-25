@@ -1,4 +1,4 @@
-name: SHIMAYAM CRYPTO SCANNER V4 TEST
+name: SHIMAYAM CRYPTO SCANNER V4.4 STABLE
 
 on:
   workflow_dispatch:
@@ -12,10 +12,10 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -24,13 +24,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install requests
 
-      - name: Run SHIMAYAM Scanner V4
+      - name: Run SHIMAYAM Scanner V4.4 Stable
         run: python Scanner_V4.py
 
-      - name: Save Signal History
+      - name: Save V4.4 Signal History
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
-          name: shimayam-v4-signal-history
+          name: shimayam-v4-4-stable-history
           path: signals_history.csv
           if-no-files-found: ignore
