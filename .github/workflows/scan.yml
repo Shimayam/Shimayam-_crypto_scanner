@@ -32,8 +32,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Validate Python Syntax
-        run: python -m py_compile Scanner_V4_6.py trade_tracker.py historical_backtest.py test_historical_backtest.py
+      - name: Validate Python Syntax and Backtest Unit Tests
+        run: |
+          python -m py_compile Scanner_V4_6.py trade_tracker.py historical_backtest.py test_historical_backtest.py
           python -m unittest -v test_historical_backtest
 
       - name: Test OKX API Connection
@@ -65,7 +66,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: shimayam-v4-6-1-reports
+          name: shimayam-v4-7-0-reports
           path: |
             signals_history.csv
             watchlist.csv
