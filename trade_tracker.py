@@ -19,7 +19,7 @@ REQUEST_TIMEOUT = 20
 
 OUTCOME_FIELDS = [
     "signal_id", "symbol", "direction", "score", "signal_time",
-    "entry_time", "entry_price", "stop_loss", "tp1", "tp2",
+    "entry_time", "entry_price", "entry_price_basis", "stop_loss", "tp1", "tp2",
     "status", "tp1_time", "final_time", "final_result",
     "r_multiple", "resolution_note"
 ]
@@ -109,6 +109,7 @@ def make_record(signal, now):
         "status": "WAITING_ENTRY",
         "entry_time": "",
         "entry_price": "",
+        "entry_price_basis": "",
         "tp1_time": "",
         "final_time": "",
         "final_result": "",
@@ -122,9 +123,11 @@ def hit_levels(direction, high, low, stop, tp1, tp2):
     return high >= stop, low <= tp1, low <= tp2
 
 def process_record(record, rows, now):
-    if record["status"] in ("TP2", "STOP_BEFORE_TP1", "STOP_AFTER_TP1",
-                            "EXPIRED_NO_ENTRY", "EXPIRED_AFTER_ENTRY",
-                            "AMBIGUOUS"):
+    terminal = (
+        "TP2", "STOP_BEFORE_TP1", "STOP_AFTER_TP1",
+        "EXPIRED_NO_ENTRY", "EXPIRED_AFTER_ENTRY", "AMBIGUOUS"
+    )
+    if record["status"] in terminal:
         return
 
     signal_time = parse_time(record["signal_time"])
@@ -135,6 +138,7 @@ def process_record(record, rows, now):
         ts = candle_time(row)
         if ts <= signal_time or ts > now:
             continue
+
         high, low = float(row[2]), float(row[3])
         direction = record["direction"]
 
@@ -145,30 +149,78 @@ def process_record(record, rows, now):
                 record["final_result"] = "NO_FILL"
                 record["resolution_note"] = "Entry zone not reached within 24 hours"
                 return
-            touched_entry = (low <= record["entry_high"] and high >= record["entry_low"])
+
+            touched_entry = (
+                low <= record["entry_high"]
+                and high >= record["entry_low"]
+            )
             if not touched_entry:
                 continue
-            record["status"] = "OPEN"
+
+            # A candle's OHLC cannot prove an executable fill or the
+            # sequence in which entry, stop and targets were touched.
+            # Record this only as a hypothetical zone touch.
             record["entry_time"] = ts.isoformat()
             record["entry_price"] = record["entry_mid"]
+            record["entry_price_basis"] = "ZONE_MID_ESTIMATE_NOT_CONFIRMED_FILL"
+
+            stop_hit, tp1_hit, tp2_hit = hit_levels(
+                direction, high, low,
+                record["stop_loss"], record["tp1"], record["tp2"]
+            )
+            if stop_hit or tp1_hit or tp2_hit:
+                record["status"] = "AMBIGUOUS"
+                record["final_time"] = ts.isoformat()
+                record["final_result"] = "AMBIGUOUS"
+                touched = []
+                if stop_hit:
+                    touched.append("stop")
+                if tp1_hit:
+                    touched.append("TP1")
+                if tp2_hit:
+                    touched.append("TP2")
+                record["resolution_note"] = (
+                    "Entry zone and " + "/".join(touched)
+                    + " touched in the same 15m candle; fill and price sequence unknown"
+                )
+                return
+
+            record["status"] = "OPEN"
+            # Do not evaluate exit levels on the entry candle. OHLC
+            # cannot establish whether those prices occurred before
+            # or after the hypothetical entry.
+            continue
 
         stop_hit, tp1_hit, tp2_hit = hit_levels(
-            direction, high, low, record["stop_loss"], record["tp1"], record["tp2"])
+            direction, high, low,
+            record["stop_loss"], record["tp1"], record["tp2"]
+        )
         if stop_hit and (tp1_hit or tp2_hit):
             record["status"] = "AMBIGUOUS"
             record["final_time"] = ts.isoformat()
             record["final_result"] = "AMBIGUOUS"
-            record["resolution_note"] = "Stop and target touched in same 15m candle; order unknown"
+            record["resolution_note"] = (
+                "Stop and target touched in same 15m candle; order unknown"
+            )
             return
+
         if stop_hit:
             prior_tp1 = bool(record["tp1_time"])
-            record["status"] = "STOP_AFTER_TP1" if prior_tp1 else "STOP_BEFORE_TP1"
+            record["status"] = (
+                "STOP_AFTER_TP1" if prior_tp1 else "STOP_BEFORE_TP1"
+            )
             record["final_time"] = ts.isoformat()
             record["final_result"] = record["status"]
-            record["r_multiple"] = "NOT_CALCULATED" if prior_tp1 else "-1R"
+            record["r_multiple"] = (
+                "NOT_CALCULATED" if prior_tp1 else "-1R"
+            )
             if prior_tp1:
-                record["resolution_note"] = "TP1 was reached before stop; realized R depends on partial-exit and stop-management rules"
+                record["resolution_note"] = (
+                    "TP1 was reached before stop; realized R depends on "
+                    "partial-exit and stop-management rules"
+                )
             return
+
         if tp2_hit:
             if not record["tp1_time"]:
                 record["tp1_time"] = ts.isoformat()
@@ -177,11 +229,14 @@ def process_record(record, rows, now):
             record["final_result"] = "TP2"
             record["r_multiple"] = "2.5R"
             return
+
         if tp1_hit and not record["tp1_time"]:
             record["tp1_time"] = ts.isoformat()
             record["status"] = "TP1_REACHED"
 
-    if now >= expiry and record["status"] in ("WAITING_ENTRY", "OPEN", "TP1_REACHED"):
+    if now >= expiry and record["status"] in (
+        "WAITING_ENTRY", "OPEN", "TP1_REACHED"
+    ):
         if record["status"] == "WAITING_ENTRY":
             record["status"] = "EXPIRED_NO_ENTRY"
             record["final_result"] = "NO_FILL"
@@ -216,13 +271,13 @@ def summarize(records):
         rows.append({
             "segment": label,
             "signals_total": len(records) if label == "ALL" else "",
-            "filled_total": len(filled) if label == "ALL" else "",
+            "zone_touched_total": len(filled) if label == "ALL" else "",
             "resolved_trades": len(group),
             "tp2_count": wins,
             "stop_before_tp1": sum(r["status"] == "STOP_BEFORE_TP1" for r in group),
             "stop_after_tp1": sum(r["status"] == "STOP_AFTER_TP1" for r in group),
             "tp2_rate_of_resolved": rate(wins, len(group)),
-            "entry_fill_rate": rate(len(filled), len(records)) if label == "ALL" else ""
+            "entry_zone_touch_rate": rate(len(filled), len(records)) if label == "ALL" else ""
         })
     write_csv(SUMMARY_FILE, list(rows[0].keys()), rows)
 
@@ -237,26 +292,47 @@ def run_tracker(new_signals):
             records[sid] = make_record(signal, now)
 
     errors = []
+    active_by_symbol = {}
     for record in records.values():
-        if record["status"] in ("TP2", "STOP_BEFORE_TP1", "STOP_AFTER_TP1",
-                                "EXPIRED_NO_ENTRY", "EXPIRED_AFTER_ENTRY", "AMBIGUOUS"):
+        if record["status"] in (
+            "TP2", "STOP_BEFORE_TP1", "STOP_AFTER_TP1",
+            "EXPIRED_NO_ENTRY", "EXPIRED_AFTER_ENTRY", "AMBIGUOUS"
+        ):
             continue
+        active_by_symbol.setdefault(record["symbol"], []).append(record)
+
+    # Fetch one shared candle history per symbol, not one request per
+    # signal. The earliest active signal determines the history window.
+    for symbol, symbol_records in active_by_symbol.items():
         try:
-            after_ms = int(parse_time(record["signal_time"]).timestamp() * 1000)
-            rows = get_history(record["symbol"], after_ms)
-            process_record(record, rows, now)
+            earliest_signal_ms = min(
+                int(parse_time(r["signal_time"]).timestamp() * 1000)
+                for r in symbol_records
+            )
+            rows = get_history(symbol, earliest_signal_ms)
+            for record in symbol_records:
+                process_record(record, rows, now)
             time.sleep(0.12)
         except Exception as exc:
-            errors.append(f"{record['symbol']}: {type(exc).__name__}: {exc}")
+            errors.append(f"{symbol}: {type(exc).__name__}: {exc}")
 
     save_state(state)
     ordered = sorted(records.values(), key=lambda x: x["signal_time"])
     write_csv(OUTCOMES_FILE, OUTCOME_FIELDS, ordered)
     summarize(ordered)
     print("TRACKER SIGNALS:", len(ordered))
-    print("TRACKER ACTIVE:", sum(r["status"] in ("WAITING_ENTRY", "OPEN", "TP1_REACHED") for r in ordered))
-    print("TRACKER RESOLVED:", sum(r["status"] in ("TP2", "STOP_BEFORE_TP1", "STOP_AFTER_TP1") for r in ordered))
-    print("TRACKER AMBIGUOUS:", sum(r["status"] == "AMBIGUOUS" for r in ordered))
+    print("TRACKER ACTIVE:", sum(
+        r["status"] in ("WAITING_ENTRY", "OPEN", "TP1_REACHED")
+        for r in ordered
+    ))
+    print("TRACKER RESOLVED:", sum(
+        r["status"] in ("TP2", "STOP_BEFORE_TP1", "STOP_AFTER_TP1")
+        for r in ordered
+    ))
+    print("TRACKER AMBIGUOUS:", sum(
+        r["status"] == "AMBIGUOUS" for r in ordered
+    ))
+    print("TRACKER SYMBOL HISTORY REQUESTS:", len(active_by_symbol))
     print("TRACKER DATA ERRORS:", len(errors))
     for error in errors:
         print("TRACKER WARNING:", error)
