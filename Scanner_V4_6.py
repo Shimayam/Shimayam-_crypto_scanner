@@ -14,11 +14,11 @@ import requests
 
 
 # ============================================================
-#              SHIMAYAM CRYPTO SCANNER V4.6
+#              SHIMAYAM CRYPTO SCANNER V4.6.1
 #          ADVANCED MARKET STRUCTURE INTELLIGENCE
 # ============================================================
 
-VERSION = "4.6"
+VERSION = "4.6.1"
 
 BASE_URLS = [
     "https://www.okx.com",
