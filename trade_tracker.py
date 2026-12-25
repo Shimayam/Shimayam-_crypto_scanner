@@ -11,7 +11,7 @@ STATE_DIR = "data"
 STATE_FILE = os.path.join(STATE_DIR, "trade_state.json")
 OUTCOMES_FILE = os.path.join(STATE_DIR, "trade_outcomes.csv")
 SUMMARY_FILE = os.path.join(STATE_DIR, "performance_summary.csv")
-API = "https://www.okx.com/api/v5/market/history-candles"
+API = "https://www.okx.com/api/v5/market/candles"
 BAR = "15m"
 ENTRY_TIMEOUT_HOURS = 24
 MAX_TRACKING_DAYS = 7
@@ -34,7 +34,7 @@ def candle_time(row):
     return datetime.fromtimestamp(int(row[0]) / 1000, timezone.utc)
 
 def get_history(symbol, after_ms):
-    params = {"instId": symbol, "bar": BAR, "after": str(after_ms), "limit": "100"}
+    params = {"instId": symbol, "bar": BAR, "limit": "100"}
     response = requests.get(API, params=params, timeout=REQUEST_TIMEOUT)
     response.raise_for_status()
     payload = response.json()
