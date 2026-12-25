@@ -173,7 +173,7 @@ def main():
         for symbol in symbols if symbol != "BTC-USDT-SWAP"
         for candle in histories[symbol]["15m"]
         if candle["time"] >= start_ms
-        and candle["time"] + BAR_MS["15m"] <= now_ms
+        and candle["time"] + BAR_MS["15m"] <= signal_end_ms
         and (candle["time"] + BAR_MS["15m"]) % (30 * 60 * 1000) == 0
     })
     for close_time in scan_closes:
