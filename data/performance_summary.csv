@@ -1,4 +1,4 @@
-segment,signals_total,filled_total,resolved_trades,tp2_count,stop_before_tp1,stop_after_tp1,tp2_rate_of_resolved,entry_fill_rate
+segment,signals_total,zone_touched_total,resolved_trades,tp2_count,stop_before_tp1,stop_after_tp1,tp2_rate_of_resolved,entry_zone_touch_rate
 ALL,0,0,0,0,0,0,0.0,0.0
 LONG,,,0,0,0,0,0.0,
 SHORT,,,0,0,0,0,0.0,
