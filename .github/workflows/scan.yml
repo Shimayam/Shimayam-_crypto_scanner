@@ -35,7 +35,7 @@ jobs:
 
       - name: Save Scanner Reports
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: shimayam-v4-5-reports
           path: |
