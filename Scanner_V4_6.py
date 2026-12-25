@@ -14,7 +14,7 @@ import requests
 
 
 # ============================================================
-#              SHIMAYAM CRYPTO SCANNER V4.6.1
+#              SHIMAYAM CRYPTO SCANNER V4.7.0
 #          ADVANCED MARKET STRUCTURE INTELLIGENCE
 # ============================================================
 
