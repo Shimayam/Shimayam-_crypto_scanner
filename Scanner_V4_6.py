@@ -1379,7 +1379,7 @@ def main():
 
     print("                 SHIMAYAM CRYPTO SCANNER")
 
-    print("                              V4.6")
+    print("                              V4.6.1")
 
     print("=" * 72)
 
