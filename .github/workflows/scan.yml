@@ -1,4 +1,4 @@
-name: Shimayam Crypto Scanner V4.6.1
+name: Shimayam Crypto Scanner V4.7.0
 
 on:
   workflow_dispatch:
@@ -33,14 +33,19 @@ jobs:
           pip install -r requirements.txt
 
       - name: Validate Python Syntax
-        run: python -m py_compile Scanner_V4_6.py trade_tracker.py
+        run: python -m py_compile Scanner_V4_6.py trade_tracker.py historical_backtest.py test_historical_backtest.py
+          python -m unittest -v test_historical_backtest
 
       - name: Test OKX API Connection
         run: |
           python -c "import requests; u='https://openapi.okx.com/api/v5/market/tickers'; r=requests.get(u,params={'instType':'SWAP'},timeout=30); print('HTTP Status:',r.status_code); r.raise_for_status(); j=r.json(); print('API Code:',j.get('code')); print('Message:',j.get('msg')); d=[x for x in j.get('data',[]) if x.get('instId')=='BTC-USDT-SWAP']; print('BTC Ticker:',d[0] if d else 'BTC-USDT-SWAP not found'); assert j.get('code')=='0' and d, 'OKX API test failed'; print('OKX CONNECTION SUCCESSFUL')"
 
-      - name: Run SHIMAYAM Crypto Scanner V4.6.1
+      - name: Run SHIMAYAM Crypto Scanner V4.7.0
         run: python Scanner_V4_6.py
+
+      - name: Run V4.7 Historical Walk-Forward Backtest
+        continue-on-error: true
+        run: python historical_backtest.py
 
       - name: Persist Historical Trade Data
         if: always()
@@ -50,7 +55,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
           if ! git diff --cached --quiet; then
-            git commit -m "Update V4.6.1 historical trade performance data"
+            git commit -m "Update V4.7.0 historical trade performance data"
             git push
           else
             echo "No historical data changes to commit."
@@ -68,4 +73,6 @@ jobs:
             data/trade_outcomes.csv
             data/performance_summary.csv
             data/trade_state.json
+            historical_backtest_trades.csv
+            historical_backtest_summary.json
           if-no-files-found: ignore
