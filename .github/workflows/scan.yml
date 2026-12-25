@@ -1,4 +1,4 @@
-name: Shimayam Crypto Scanner V4.6
+name: Shimayam Crypto Scanner V4.6.1
 
 on:
   workflow_dispatch:
@@ -39,7 +39,7 @@ jobs:
         run: |
           python -c "import requests; u='https://openapi.okx.com/api/v5/market/tickers'; r=requests.get(u,params={'instType':'SWAP'},timeout=30); print('HTTP Status:',r.status_code); r.raise_for_status(); j=r.json(); print('API Code:',j.get('code')); print('Message:',j.get('msg')); d=[x for x in j.get('data',[]) if x.get('instId')=='BTC-USDT-SWAP']; print('BTC Ticker:',d[0] if d else 'BTC-USDT-SWAP not found'); assert j.get('code')=='0' and d, 'OKX API test failed'; print('OKX CONNECTION SUCCESSFUL')"
 
-      - name: Run SHIMAYAM Crypto Scanner V4.6
+      - name: Run SHIMAYAM Crypto Scanner V4.6.1
         run: python Scanner_V4_6.py
 
       - name: Persist Historical Trade Data
@@ -50,7 +50,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
           if ! git diff --cached --quiet; then
-            git commit -m "Update V4.6 historical trade performance data"
+            git commit -m "Update V4.6.1 historical trade performance data"
             git push
           else
             echo "No historical data changes to commit."
@@ -60,7 +60,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: shimayam-v4-6-reports
+          name: shimayam-v4-6-1-reports
           path: |
             signals_history.csv
             watchlist.csv
