@@ -156,19 +156,29 @@ def main():
     start_ms = now_ms - BACKTEST_DAYS * 24 * 60 * 60 * 1000
     trades = []
     last_signal_close = {}
-    for symbol in symbols:
-        if symbol == "BTC-USDT-SWAP":
-            continue
-        bars15 = histories[symbol]["15m"]
-        eligible_indices = [
-            i for i, candle in enumerate(bars15)
-            if candle["time"] >= start_ms and candle["time"] + BAR_MS["15m"] <= now_ms
-        ]
-        accepted_for_symbol = 0
-        for index in eligible_indices:
-            current = bars15[index]
-            close_time = current["time"] + BAR_MS["15m"]
+    # Match the live workflow's 30-minute schedule and five-signal cap.
+    scan_closes = sorted({
+        candle["time"] + BAR_MS["15m"]
+        for symbol in symbols if symbol != "BTC-USDT-SWAP"
+        for candle in histories[symbol]["15m"]
+        if candle["time"] >= start_ms
+        and candle["time"] + BAR_MS["15m"] <= now_ms
+        and (candle["time"] + BAR_MS["15m"]) % (30 * 60 * 1000) == 0
+    })
+    for close_time in scan_closes:
+        candidates = []
+        for symbol in symbols:
+            if symbol == "BTC-USDT-SWAP":
+                continue
             if close_time - last_signal_close.get(symbol, 0) < 4 * BAR_MS["15m"]:
+                continue
+            bars15 = histories[symbol]["15m"]
+            index = next(
+                (i for i, candle in enumerate(bars15)
+                 if candle["time"] + BAR_MS["15m"] == close_time),
+                None,
+            )
+            if index is None:
                 continue
             fifteen = bars15[max(0, index - 299):index + 1]
             one = slice_asof(histories[symbol]["1H"], "1H", close_time)
@@ -186,9 +196,15 @@ def main():
                 {(symbol, "15m"): fifteen, (symbol, "1H"): one, (symbol, "4H"): four},
                 btc_bias,
             )
-            if status != "QUALIFIED" or not signal or signal["score"] < MIN_SCORE:
-                continue
-            future = [c for c in bars15[index + 1:] if c["time"] <= close_time + MAX_HOLD_DAYS * 86400000]
+            if status == "QUALIFIED" and signal and signal["score"] >= MIN_SCORE:
+                candidates.append((signal, btc_bias, index))
+        candidates.sort(key=lambda item: item[0]["score"], reverse=True)
+        for signal, btc_bias, index in candidates[:scanner.MAX_SIGNALS]:
+            symbol = signal["symbol"]
+            future = [
+                candle for candle in histories[symbol]["15m"][index + 1:]
+                if candle["time"] <= close_time + MAX_HOLD_DAYS * 86400000
+            ]
             result = simulate_signal(signal, future, close_time)
             trades.append({
                 "symbol": symbol,
@@ -206,9 +222,9 @@ def main():
                 "entry_time": result["entry_time"],
             })
             last_signal_close[symbol] = close_time
-            accepted_for_symbol += 1
-        print("QUALIFIED HISTORICAL SIGNALS", symbol, accepted_for_symbol)
-
+        if candidates:
+            print("BACKTEST SCAN", datetime.fromtimestamp(close_time / 1000, timezone.utc).isoformat(),
+                  "| candidates:", len(candidates), "| selected:", min(len(candidates), scanner.MAX_SIGNALS))
     fields = [
         "symbol", "direction", "score", "signal_time", "entry_low", "entry_high",
         "stop_loss", "tp1", "tp2", "btc_bias", "outcome", "r_multiple", "entry_time"
