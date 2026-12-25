@@ -29,7 +29,7 @@ jobs:
 
       - name: Save V4.4 Signal History
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: shimayam-v4-4-stable-history
           path: signals_history.csv
