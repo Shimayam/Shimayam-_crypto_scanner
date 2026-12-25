@@ -43,5 +43,13 @@ class BacktestSimulationTests(unittest.TestCase):
         ], T0)
         self.assertEqual(result["outcome"], "AMBIGUOUS_STOP_TARGET_SAME_CANDLE")
 
+    def test_recent_signal_is_not_misclassified_as_no_entry(self):
+        result = simulate_signal(BASE, [], T0)
+        self.assertEqual(result["outcome"], "RIGHT_CENSORED_ENTRY_WINDOW")
+
+    def test_open_trade_without_full_observation_is_right_censored(self):
+        result = simulate_signal(BASE, [candle(1, 100.0, 99.5)], T0)
+        self.assertEqual(result["outcome"], "RIGHT_CENSORED_OPEN_POSITION")
+
 if __name__ == "__main__":
     unittest.main()
