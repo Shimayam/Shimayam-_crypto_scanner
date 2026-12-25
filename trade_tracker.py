@@ -139,6 +139,13 @@ def process_record(record, rows, now):
         if ts <= signal_time or ts > now:
             continue
 
+        # On later runs, ignore candles at or before the recorded
+        # hypothetical entry touch. They occurred before the position
+        # was considered open and must never be scored as exits.
+        if record["status"] != "WAITING_ENTRY" and record["entry_time"]:
+            if ts <= parse_time(record["entry_time"]):
+                continue
+
         high, low = float(row[2]), float(row[3])
         direction = record["direction"]
 
