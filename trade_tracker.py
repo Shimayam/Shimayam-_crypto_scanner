@@ -34,14 +34,41 @@ def candle_time(row):
     return datetime.fromtimestamp(int(row[0]) / 1000, timezone.utc)
 
 def get_history(symbol, after_ms):
-    params = {"instId": symbol, "bar": BAR, "limit": "100"}
-    response = requests.get(API, params=params, timeout=REQUEST_TIMEOUT)
-    response.raise_for_status()
-    payload = response.json()
-    if str(payload.get("code")) != "0":
-        raise RuntimeError(payload.get("msg", "OKX history candles error"))
-    rows = [r for r in payload.get("data", []) if len(r) >= 9 and str(r[8]) == "1"]
-    return sorted(rows, key=lambda r: int(r[0]))
+    # Walk backwards from the newest completed candles until the signal time.
+    # OKX history-candles uses the 'after' cursor for older records.
+    rows_by_time = {}
+    cursor = None
+    oldest_seen = None
+    for _ in range(10):  # up to 1,000 candles; more than the 7-day tracking window
+        params = {"instId": symbol, "bar": BAR, "limit": "100"}
+        if cursor is not None:
+            params["after"] = str(cursor)
+        response = requests.get(
+            "https://www.okx.com/api/v5/market/history-candles",
+            params=params,
+            timeout=REQUEST_TIMEOUT
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if str(payload.get("code")) != "0":
+            raise RuntimeError(payload.get("msg", "OKX history candles error"))
+        page = [r for r in payload.get("data", []) if len(r) >= 9 and str(r[8]) == "1"]
+        if not page:
+            break
+        page.sort(key=lambda r: int(r[0]))
+        for row in page:
+            stamp = int(row[0])
+            if stamp >= after_ms:
+                rows_by_time[stamp] = row
+        page_oldest = min(int(r[0]) for r in page)
+        if oldest_seen is not None and page_oldest >= oldest_seen:
+            break
+        oldest_seen = page_oldest
+        if page_oldest <= after_ms:
+            break
+        cursor = page_oldest
+        time.sleep(0.08)
+    return [rows_by_time[k] for k in sorted(rows_by_time)]
 
 def load_state():
     os.makedirs(STATE_DIR, exist_ok=True)
