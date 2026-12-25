@@ -1,4 +1,4 @@
-name: Shimayam Crypto Scanner V4.4
+name: Shimayam Crypto Scanner V4.5
 
 on:
   workflow_dispatch:
@@ -30,13 +30,16 @@ jobs:
         run: |
           python -c "import requests; u='https://openapi.okx.com/api/v5/market/tickers'; r=requests.get(u,params={'instType':'SWAP'},timeout=30); print('HTTP Status:',r.status_code); r.raise_for_status(); j=r.json(); print('API Code:',j.get('code')); print('Message:',j.get('msg')); d=[x for x in j.get('data',[]) if x.get('instId')=='BTC-USDT-SWAP']; print('BTC Ticker:',d[0] if d else 'BTC-USDT-SWAP not found'); assert j.get('code')=='0' and d, 'OKX API test failed'; print('OKX CONNECTION SUCCESSFUL')"
 
-      - name: Run SHIMAYAM Crypto Scanner V4.4
-        run: python Scanner_V4.py
+      - name: Run SHIMAYAM Crypto Scanner V4.5
+        run: python Scanner_V4_5.py
 
-      - name: Save Signal History
+      - name: Save Scanner Reports
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: shimayam-v4-signal-history
-          path: signals_history.csv
+          name: shimayam-v4-5-reports
+          path: |
+            signals_history.csv
+            watchlist.csv
+            scanner_diagnostics.csv
           if-no-files-found: ignore
