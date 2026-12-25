@@ -68,7 +68,7 @@ def fetch_history(symbol, bar):
         if len(rows_by_time) >= history_limit or page_oldest <= 0:
             break
         cursor = page_oldest
-        time.sleep(0.06)
+        time.sleep(0.15)
     candles = [rows_by_time[key] for key in sorted(rows_by_time)]
     return candles[-history_limit:]
 
