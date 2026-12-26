@@ -1,3 +1,26 @@
 {
-  "signals": {}
+  "signals": {
+    "27e7e21534e235fe2490": {
+      "direction": "LONG",
+      "entry_high": 32.90330372124683,
+      "entry_low": 32.864232092917725,
+      "entry_mid": 32.88376790708227,
+      "entry_price": "",
+      "entry_price_basis": "",
+      "entry_time": "",
+      "final_result": "",
+      "final_time": "",
+      "r_multiple": "",
+      "resolution_note": "",
+      "score": 83,
+      "signal_id": "27e7e21534e235fe2490",
+      "signal_time": "2026-12-26T08:13:04.448596+00:00",
+      "status": "WAITING_ENTRY",
+      "stop_loss": 32.32846418583545,
+      "symbol": "VVV-USDT-SWAP",
+      "tp1": 33.71672348895251,
+      "tp1_time": "",
+      "tp2": 34.272027210199326
+    }
+  }
 }
