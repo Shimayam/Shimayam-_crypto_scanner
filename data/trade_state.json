@@ -15,11 +15,11 @@
       "score": 83,
       "signal_id": "27e7e21534e235fe2490",
       "signal_time": "2026-12-26T08:13:04.448596+00:00",
-      "status": "OPEN",
+      "status": "TP1_REACHED",
       "stop_loss": 32.32846418583545,
       "symbol": "VVV-USDT-SWAP",
       "tp1": 33.71672348895251,
-      "tp1_time": "",
+      "tp1_time": "2026-12-26T18:00:00+00:00",
       "tp2": 34.272027210199326
     }
   }
