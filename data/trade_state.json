@@ -21,6 +21,28 @@
       "tp1": 33.71672348895251,
       "tp1_time": "2026-12-26T18:00:00+00:00",
       "tp2": 34.272027210199326
+    },
+    "f29805ee8c54b18ac9bd": {
+      "direction": "SHORT",
+      "entry_high": 37.94238997953716,
+      "entry_low": 37.932830061388515,
+      "entry_mid": 37.93761002046284,
+      "entry_price": "",
+      "entry_price_basis": "",
+      "entry_time": "",
+      "final_result": "",
+      "final_time": "",
+      "r_multiple": "",
+      "resolution_note": "",
+      "score": 83,
+      "signal_id": "f29805ee8c54b18ac9bd",
+      "signal_time": "2026-12-26T21:57:04.953200+00:00",
+      "status": "WAITING_ENTRY",
+      "stop_loss": 38.06477995907432,
+      "symbol": "SOXL-USDT-SWAP",
+      "tp1": 37.74685511254562,
+      "tp1_time": "",
+      "tp2": 37.619685173934144
     }
   }
 }
