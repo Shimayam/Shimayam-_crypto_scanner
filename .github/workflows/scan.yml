@@ -48,7 +48,7 @@ jobs:
       - name: Run SHIMAYAM Crypto Scanner V4.9.1
         run: python Scanner_V4_6.py
 
-      - name: Run V4.9 Historical Walk-Forward Backtest
+      - name: Run V4.9.1 Strict and Shadow Walk-Forward Backtest
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 2 * * 1'
         continue-on-error: true
         run: python historical_backtest.py
@@ -71,12 +71,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: shimayam-v4-9-0-reports
+          name: shimayam-v4-9-1-shadow-reports
           path: |
             signals_history.csv
             watchlist.csv
             scanner_diagnostics.csv
             alignment_audit.csv
+            shadow_signals.csv
+            shadow_backtest_trades.csv
             data/trade_outcomes.csv
             data/performance_summary.csv
             data/trade_state.json
