@@ -3,6 +3,23 @@ import unittest
 import Scanner_V4_6 as scanner
 
 
+class ShadowAlignmentTests(unittest.TestCase):
+    def test_two_of_three_bullish_core_conditions_on_both_timeframes_qualifies(self):
+        one = {"bullish_core_alignment": 2, "bearish_core_alignment": 1}
+        four = {"bullish_core_alignment": 3, "bearish_core_alignment": 0}
+        self.assertEqual(scanner.shadow_alignment_direction(one, four), "LONG")
+
+    def test_two_of_three_bearish_core_conditions_on_both_timeframes_qualifies(self):
+        one = {"bullish_core_alignment": 0, "bearish_core_alignment": 2}
+        four = {"bullish_core_alignment": 1, "bearish_core_alignment": 3}
+        self.assertEqual(scanner.shadow_alignment_direction(one, four), "SHORT")
+
+    def test_mixed_or_weak_alignment_is_rejected(self):
+        one = {"bullish_core_alignment": 2, "bearish_core_alignment": 1}
+        four = {"bullish_core_alignment": 1, "bearish_core_alignment": 2}
+        self.assertIsNone(scanner.shadow_alignment_direction(one, four))
+
+
 class MarketRegimeTests(unittest.TestCase):
     def test_strong_directional_market_is_trending(self):
         self.assertEqual(
