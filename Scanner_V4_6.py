@@ -18,7 +18,7 @@ import requests
 #          ADVANCED MARKET STRUCTURE INTELLIGENCE
 # ============================================================
 
-VERSION = "4.7.0"
+VERSION = "4.8.0"
 
 BASE_URLS = [
     "https://www.okx.com",
@@ -744,6 +744,21 @@ def analyze_timeframe(candles):
 
     )
 
+    # Diagnostic-only four-component alignment audit.
+    # The strict 1H/4H qualification rule is intentionally unchanged.
+    bullish_alignment = sum((
+        price > current_ema20,
+        current_ema20 > current_ema50,
+        current_ema50 > current_ema200,
+        current_ema50 > ema50[-6],
+    ))
+    bearish_alignment = sum((
+        price < current_ema20,
+        current_ema20 < current_ema50,
+        current_ema50 < current_ema200,
+        current_ema50 < ema50[-6],
+    ))
+
     return {
 
         "price": price,
@@ -783,6 +798,10 @@ def analyze_timeframe(candles):
         "bullish_trend": bullish_trend,
 
         "bearish_trend": bearish_trend,
+
+        "bullish_alignment": bullish_alignment,
+
+        "bearish_alignment": bearish_alignment,
 
     }
 
@@ -1183,7 +1202,13 @@ def evaluate_setup(symbol, data, btc_bias):
         if not (entry["bearish_candle"] or entry["bearish_sweep"]):
             return None, "REJECTED", "No bearish candle confirmation"
     else:
-        return None, "REJECTED", "1H and 4H trend alignment missing"
+        return None, "REJECTED", (
+            "1H/4H strict trend alignment missing | "
+            f"1H bull {one['bullish_alignment']}/4 "
+            f"bear {one['bearish_alignment']}/4 | "
+            f"4H bull {four['bullish_alignment']}/4 "
+            f"bear {four['bearish_alignment']}/4"
+        )
 
     score = calculate_score(direction, entry, one, four, btc_bias)
 
@@ -1379,7 +1404,7 @@ def main():
 
     print("                 SHIMAYAM CRYPTO SCANNER")
 
-    print("                              V4.7.0")
+    print("                              V4.8.0")
 
     print("=" * 72)
 
