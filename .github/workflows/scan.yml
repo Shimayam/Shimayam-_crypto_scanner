@@ -1,4 +1,4 @@
-name: Shimayam Crypto Scanner V4.8.0
+name: Shimayam Crypto Scanner V4.9.0
 
 on:
   push:
@@ -38,17 +38,17 @@ jobs:
 
       - name: Validate Python Syntax and Backtest Unit Tests
         run: |
-          python -m py_compile Scanner_V4_6.py trade_tracker.py historical_backtest.py test_historical_backtest.py
-          python -m unittest -v test_historical_backtest
+          python -m py_compile Scanner_V4_6.py trade_tracker.py historical_backtest.py test_historical_backtest.py test_scanner_intelligence.py
+          python -m unittest -v test_historical_backtest test_scanner_intelligence
 
       - name: Test OKX API Connection
         run: |
           python -c "import requests; u='https://openapi.okx.com/api/v5/market/tickers'; r=requests.get(u,params={'instType':'SWAP'},timeout=30); print('HTTP Status:',r.status_code); r.raise_for_status(); j=r.json(); print('API Code:',j.get('code')); print('Message:',j.get('msg')); d=[x for x in j.get('data',[]) if x.get('instId')=='BTC-USDT-SWAP']; print('BTC Ticker:',d[0] if d else 'BTC-USDT-SWAP not found'); assert j.get('code')=='0' and d, 'OKX API test failed'; print('OKX CONNECTION SUCCESSFUL')"
 
-      - name: Run SHIMAYAM Crypto Scanner V4.8.0
+      - name: Run SHIMAYAM Crypto Scanner V4.9.0
         run: python Scanner_V4_6.py
 
-      - name: Run V4.8 Historical Walk-Forward Backtest
+      - name: Run V4.9 Historical Walk-Forward Backtest
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 2 * * 1'
         continue-on-error: true
         run: python historical_backtest.py
@@ -71,11 +71,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: shimayam-v4-8-0-reports
+          name: shimayam-v4-9-0-reports
           path: |
             signals_history.csv
             watchlist.csv
             scanner_diagnostics.csv
+            alignment_audit.csv
             data/trade_outcomes.csv
             data/performance_summary.csv
             data/trade_state.json
