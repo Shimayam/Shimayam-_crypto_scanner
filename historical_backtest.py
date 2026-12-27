@@ -1,4 +1,4 @@
-"""Walk-forward historical validation for Shimayam Scanner V4.9.
+"""Walk-forward validation plus isolated shadow evaluation for Shimayam Scanner V4.9.1.
 
 Uses only completed candles. Signals are evaluated at the close of each 15m
 bar with 1H/4H candles that had already closed at that moment. Results are
@@ -24,6 +24,7 @@ MAX_HOLD_DAYS = 7
 REQUEST_TIMEOUT = 20
 MIN_SCORE = scanner.MINIMUM_SCORE
 TRADE_FILE = "historical_backtest_trades.csv"
+SHADOW_TRADE_FILE = "shadow_backtest_trades.csv"
 SUMMARY_FILE = "historical_backtest_summary.json"
 
 def fetch_history(symbol, bar):
@@ -142,7 +143,7 @@ def simulate_signal(signal, future_candles, signal_close_ms):
 
 def main():
     print("=" * 68)
-    print("SHIMAYAM V4.9 WALK-FORWARD HISTORICAL VALIDATION")
+    print("SHIMAYAM V4.9.1 WALK-FORWARD + SHADOW EVALUATION")
     print("Completed candles only | 15m signal | 1H/4H as-of alignment")
     print("Gross R only: fees, funding and slippage excluded")
     print("=" * 68)
@@ -166,7 +167,9 @@ def main():
     start_ms = now_ms - (SIGNAL_WINDOW_DAYS + MATURITY_LAG_DAYS) * 24 * 60 * 60 * 1000
     signal_end_ms = now_ms - MATURITY_LAG_DAYS * 24 * 60 * 60 * 1000
     trades = []
+    shadow_trades = []
     last_signal_close = {}
+    last_shadow_close = {}
     # Match the live workflow's 30-minute schedule and five-signal cap.
     scan_closes = sorted({
         candle["time"] + BAR_MS["15m"]
@@ -202,13 +205,46 @@ def main():
                 ("BTC-USDT-SWAP", "1H"): btc_one,
                 ("BTC-USDT-SWAP", "4H"): btc_four,
             })
+            market_data = {
+                (symbol, "15m"): fifteen,
+                (symbol, "1H"): one,
+                (symbol, "4H"): four,
+            }
             signal, status, reason = scanner.evaluate_setup(
-                symbol,
-                {(symbol, "15m"): fifteen, (symbol, "1H"): one, (symbol, "4H"): four},
-                btc_bias,
+                symbol, market_data, btc_bias,
             )
             if status == "QUALIFIED" and signal and signal["score"] >= MIN_SCORE:
                 candidates.append((signal, btc_bias, index))
+            elif (
+                reason.startswith("1H/4H strict trend alignment missing")
+                and close_time - last_shadow_close.get(symbol, 0) >= 4 * BAR_MS["15m"]
+            ):
+                shadow, shadow_status, _ = scanner.evaluate_setup(
+                    symbol, market_data, btc_bias, shadow_mode=True,
+                )
+                if shadow_status == "SHADOW" and shadow and shadow["score"] >= scanner.WATCHLIST_MIN_SCORE:
+                    future_shadow = [
+                        candle for candle in histories[symbol]["15m"][index + 1:]
+                        if candle["time"] <= close_time + MAX_HOLD_DAYS * 86400000
+                    ]
+                    shadow_result = simulate_signal(shadow, future_shadow, close_time)
+                    shadow_trades.append({
+                        "symbol": symbol,
+                        "direction": shadow["direction"],
+                        "score": shadow["score"],
+                        "signal_time": datetime.fromtimestamp(close_time / 1000, timezone.utc).isoformat(),
+                        "entry_low": shadow["entry_low"],
+                        "entry_high": shadow["entry_high"],
+                        "stop_loss": shadow["stop_loss"],
+                        "tp1": shadow["tp1"],
+                        "tp2": shadow["tp2"],
+                        "btc_bias": btc_bias,
+                        "shadow_alignment": shadow["shadow_alignment"],
+                        "outcome": shadow_result["outcome"],
+                        "r_multiple": shadow_result["r_multiple"] if shadow_result["r_multiple"] is not None else "",
+                        "entry_time": shadow_result["entry_time"],
+                    })
+                    last_shadow_close[symbol] = close_time
         candidates.sort(key=lambda item: item[0]["score"], reverse=True)
         for signal, btc_bias, index in candidates[:scanner.MAX_SIGNALS]:
             symbol = signal["symbol"]
@@ -245,19 +281,45 @@ def main():
         writer.writeheader()
         writer.writerows(trades)
 
+    shadow_fields = [
+        "symbol", "direction", "score", "signal_time", "entry_low", "entry_high",
+        "stop_loss", "tp1", "tp2", "btc_bias", "shadow_alignment",
+        "outcome", "r_multiple", "entry_time"
+    ]
+    with open(SHADOW_TRADE_FILE, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=shadow_fields)
+        writer.writeheader()
+        writer.writerows(shadow_trades)
+
+    shadow_resolved = [
+        t for t in shadow_trades
+        if t["outcome"] in ("TP2", "STOP_BEFORE_TP1")
+    ]
+    shadow_wins = [t for t in shadow_resolved if t["outcome"] == "TP2"]
+    shadow_losses = [t for t in shadow_resolved if t["outcome"] == "STOP_BEFORE_TP1"]
+    shadow_profit_r = sum(float(t["r_multiple"]) for t in shadow_wins)
+    shadow_loss_r = abs(sum(float(t["r_multiple"]) for t in shadow_losses))
+
     resolved = [t for t in trades if t["outcome"] in ("TP2", "STOP_BEFORE_TP1")]
     wins = [t for t in resolved if t["outcome"] == "TP2"]
     losses = [t for t in resolved if t["outcome"] == "STOP_BEFORE_TP1"]
     gross_profit_r = sum(float(t["r_multiple"]) for t in wins)
     gross_loss_r = abs(sum(float(t["r_multiple"]) for t in losses))
     summary = {
-        "version": "4.9.0",
+        "version": "4.9.1",
         "run_time_utc": datetime.now(timezone.utc).isoformat(),
         "markets_tested_excluding_btc": len(symbols) - 1,
         "signal_window_days": SIGNAL_WINDOW_DAYS,
         "maturity_lag_days": MATURITY_LAG_DAYS,
         "maximum_trade_observation_days": MAX_HOLD_DAYS,
         "qualified_signals": len(trades),
+        "shadow_candidates": len(shadow_trades),
+        "shadow_resolved_unambiguous_trades": len(shadow_resolved),
+        "shadow_tp2_wins": len(shadow_wins),
+        "shadow_stops_before_tp1": len(shadow_losses),
+        "shadow_win_rate_percent_of_resolved": round(100 * len(shadow_wins) / len(shadow_resolved), 2) if shadow_resolved else None,
+        "shadow_gross_profit_factor": round(shadow_profit_r / shadow_loss_r, 4) if shadow_loss_r else (None if not shadow_wins else "NO_LOSSES_IN_SAMPLE"),
+        "shadow_gross_expectancy_r_per_resolved_trade": round(sum(float(t["r_multiple"]) for t in shadow_resolved) / len(shadow_resolved), 4) if shadow_resolved else None,
         "resolved_unambiguous_trades": len(resolved),
         "tp2_wins": len(wins),
         "stops_before_tp1": len(losses),
@@ -283,13 +345,18 @@ def main():
             "Universe uses the current top liquid OKX markets, creating survivorship/universe-selection bias.",
             "Signals are sampled from a seven-day window ending seven days before the run, so the full seven-day outcome window can mature.",
             "A 60-minute same-symbol cooldown prevents overlapping hypothetical positions.",
-            "Current top-eight liquid markets are tested, not the complete historical top-50 universe."
+            "Current top-eight liquid markets are tested, not the complete historical top-50 universe.",
+            "Shadow candidates require at least 2/3 core EMA conditions in the same direction on both 1H and 4H, plus all other existing entry, structure, risk and score checks.",
+            "Shadow candidates are research-only, are not published, and are evaluated separately from strict live signals.",
+            "Shadow and strict samples are not directly randomized or matched; candidate counts and outcomes are descriptive, not proof of improved profitability."
 
         ],
     }
     with open(SUMMARY_FILE, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
     print("BACKTEST SUMMARY:", json.dumps(summary, sort_keys=True))
+    print("SHADOW BACKTEST CANDIDATES:", len(shadow_trades))
+    print("SHADOW TRADE REPORT:", SHADOW_TRADE_FILE)
     print("TRADE REPORT:", TRADE_FILE)
     print("SUMMARY REPORT:", SUMMARY_FILE)
 
