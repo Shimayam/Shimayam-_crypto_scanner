@@ -1860,7 +1860,7 @@ def main():
 
     print("MINIMUM QUALITY SCORE:", MINIMUM_SCORE)
 
-    print("WATCHLIST SCORE RANGE:", f"{WATCHLIST_MIN_SCORE}-{MINIMUM_SCORE - 1}")
+    print("WATCHLIST ELIGIBILITY BAND:", f"{WATCHLIST_MIN_SCORE}-{MINIMUM_SCORE - 1}", "(thresholds only; not a count of detected setups)")
 
     print("VERSION:", VERSION)
 
