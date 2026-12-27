@@ -1472,6 +1472,20 @@ def save_diagnostics(rejection_counts):
             })
 
 
+def save_alignment_audit(rows):
+    fields = [
+        "symbol", "btc_bias",
+        "1h_bull_core", "1h_bear_core", "1h_bull_slope", "1h_bear_slope",
+        "4h_bull_core", "4h_bear_core", "4h_bull_slope", "4h_bear_slope",
+        "15m_regime", "15m_efficiency_ratio", "15m_ema_separation_atr",
+        "rejection_reason",
+    ]
+    with open("alignment_audit.csv", "w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 # ============================================================
 #                    MAIN SCANNER
 # ============================================================
@@ -1653,6 +1667,7 @@ def main():
     signals = []
     watchlist = []
     rejection_counts = {}
+    alignment_audit = []
 
     for symbol in symbols:
         try:
@@ -1671,6 +1686,27 @@ def main():
                 rejection_counts[reason] = (
                     rejection_counts.get(reason, 0) + 1
                 )
+                if reason.startswith("1H/4H strict trend alignment missing"):
+                    one_a = analyze_timeframe(data.get((symbol, "1H"), []))
+                    four_a = analyze_timeframe(data.get((symbol, "4H"), []))
+                    fifteen_a = analyze_timeframe(data.get((symbol, "15m"), []))
+                    if one_a and four_a and fifteen_a:
+                        alignment_audit.append({
+                            "symbol": symbol,
+                            "btc_bias": btc_bias,
+                            "1h_bull_core": one_a["bullish_core_alignment"],
+                            "1h_bear_core": one_a["bearish_core_alignment"],
+                            "1h_bull_slope": one_a["bullish_slope"],
+                            "1h_bear_slope": one_a["bearish_slope"],
+                            "4h_bull_core": four_a["bullish_core_alignment"],
+                            "4h_bear_core": four_a["bearish_core_alignment"],
+                            "4h_bull_slope": four_a["bullish_slope"],
+                            "4h_bear_slope": four_a["bearish_slope"],
+                            "15m_regime": fifteen_a["market_regime"],
+                            "15m_efficiency_ratio": round(fifteen_a["efficiency_ratio"], 4),
+                            "15m_ema_separation_atr": round(fifteen_a["ema_separation_atr"], 4),
+                            "rejection_reason": reason,
+                        })
 
         except Exception as error:
             reason = f"Analysis error: {type(error).__name__}"
@@ -1770,9 +1806,11 @@ def main():
 
         save_watchlist(watchlist)
         save_diagnostics(rejection_counts)
+        save_alignment_audit(alignment_audit)
 
         print("WATCHLIST: saved to watchlist.csv")
         print("DIAGNOSTICS: saved to scanner_diagnostics.csv")
+        print("ALIGNMENT AUDIT: saved to alignment_audit.csv")
 
     except Exception as error:
 
