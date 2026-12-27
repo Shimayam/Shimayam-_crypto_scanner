@@ -18,7 +18,7 @@ import requests
 #          ADVANCED MARKET STRUCTURE INTELLIGENCE
 # ============================================================
 
-VERSION = "4.8.0"
+VERSION = "4.9.0"
 
 BASE_URLS = [
     "https://www.okx.com",
