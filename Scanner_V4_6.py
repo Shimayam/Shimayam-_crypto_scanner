@@ -14,11 +14,11 @@ import requests
 
 
 # ============================================================
-#              SHIMAYAM CRYPTO SCANNER V4.9.0
+#              SHIMAYAM CRYPTO SCANNER V4.9.1
 #          ADVANCED MARKET STRUCTURE INTELLIGENCE
 # ============================================================
 
-VERSION = "4.9.0"
+VERSION = "4.9.1"
 
 BASE_URLS = [
     "https://www.okx.com",
@@ -1242,7 +1242,16 @@ def calculate_trade_levels(direction, entry):
 WATCHLIST_MIN_SCORE = 65
 
 
-def evaluate_setup(symbol, data, btc_bias):
+def shadow_alignment_direction(one, four):
+    """Return a research-only direction when both HTFs have >=2/3 core EMA conditions."""
+    if one["bullish_core_alignment"] >= 2 and four["bullish_core_alignment"] >= 2:
+        return "LONG"
+    if one["bearish_core_alignment"] >= 2 and four["bearish_core_alignment"] >= 2:
+        return "SHORT"
+    return None
+
+
+def evaluate_setup(symbol, data, btc_bias, shadow_mode=False):
 
     fifteen = data.get((symbol, "15m"))
     one_hour = data.get((symbol, "1H"))
@@ -1275,18 +1284,22 @@ def evaluate_setup(symbol, data, btc_bias):
         if not (entry["bearish_candle"] or entry["bearish_sweep"]):
             return None, "REJECTED", "No bearish candle confirmation"
     else:
-        return None, "REJECTED", (
-            "1H/4H strict trend alignment missing | "
-            f"1H core bull {one['bullish_core_alignment']}/3 "
-            f"bear {one['bearish_core_alignment']}/3 "
-            f"(slope +{int(one['bullish_slope'])}/-{int(one['bearish_slope'])}) | "
-            f"4H core bull {four['bullish_core_alignment']}/3 "
-            f"bear {four['bearish_core_alignment']}/3 "
-            f"(slope +{int(four['bullish_slope'])}/-{int(four['bearish_slope'])}) | "
-            f"15m regime {entry['market_regime']} "
-            f"(ER {entry['efficiency_ratio']:.2f}, "
-            f"EMA gap {entry['ema_separation_atr']:.2f} ATR)"
-        )
+        shadow_direction = shadow_alignment_direction(one, four) if shadow_mode else None
+        if shadow_direction:
+            direction = shadow_direction
+        else:
+            return None, "REJECTED", (
+                "1H/4H strict trend alignment missing | "
+                f"1H core bull {one['bullish_core_alignment']}/3 "
+                f"bear {one['bearish_core_alignment']}/3 "
+                f"(slope +{int(one['bullish_slope'])}/-{int(one['bearish_slope'])}) | "
+                f"4H core bull {four['bullish_core_alignment']}/3 "
+                f"bear {four['bearish_core_alignment']}/3 "
+                f"(slope +{int(four['bullish_slope'])}/-{int(four['bearish_slope'])}) | "
+                f"15m regime {entry['market_regime']} "
+                f"(ER {entry['efficiency_ratio']:.2f}, "
+                f"EMA gap {entry['ema_separation_atr']:.2f} ATR)"
+            )
 
     score = calculate_score(direction, entry, one, four, btc_bias)
 
@@ -1325,6 +1338,11 @@ def evaluate_setup(symbol, data, btc_bias):
         ),
         "btc_bias": btc_bias,
     }
+
+    if shadow_mode:
+        signal["shadow_only"] = True
+        signal["shadow_alignment"] = "2_OF_3_CORE_EMA_BOTH_HTFS"
+        return signal, "SHADOW", "Research-only relaxed EMA alignment; not publishable"
 
     if score >= MINIMUM_SCORE:
         return signal, "QUALIFIED", "Passed all filters"
@@ -1485,6 +1503,20 @@ def save_alignment_audit(rows):
         writer.writeheader()
         writer.writerows(rows)
 
+def save_shadow_signals(rows):
+    """Save research-only candidates separately; never publish or track as live signals."""
+    fields = [
+        "scan_time_utc", "symbol", "direction", "score", "price",
+        "entry_low", "entry_high", "stop_loss", "tp1", "tp2",
+        "rsi", "volume_ratio", "btc_bias", "structure",
+        "shadow_alignment", "strict_rejection_reason",
+    ]
+    with open("shadow_signals.csv", "w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+    print("SHADOW CANDIDATES SAVED:", len(rows))
+
 
 # ============================================================
 #                    MAIN SCANNER
@@ -1496,7 +1528,7 @@ def main():
 
     print("                 SHIMAYAM CRYPTO SCANNER")
 
-    print("                              V4.9.0")
+    print("                              V4.9.1")
 
     print("=" * 72)
 
@@ -1668,6 +1700,7 @@ def main():
     watchlist = []
     rejection_counts = {}
     alignment_audit = []
+    shadow_signals = []
 
     for symbol in symbols:
         try:
@@ -1687,6 +1720,14 @@ def main():
                     rejection_counts.get(reason, 0) + 1
                 )
                 if reason.startswith("1H/4H strict trend alignment missing"):
+                    shadow_signal, shadow_status, shadow_reason = evaluate_setup(
+                        symbol, data, btc_bias, shadow_mode=True
+                    )
+                    if shadow_status == "SHADOW" and shadow_signal and shadow_signal["score"] >= WATCHLIST_MIN_SCORE:
+                        shadow_signal["shadow_reason"] = shadow_reason
+                        shadow_signal["strict_rejection_reason"] = reason
+                        shadow_signal["scan_time_utc"] = datetime.now(timezone.utc).isoformat()
+                        shadow_signals.append(shadow_signal)
                     one_a = analyze_timeframe(data.get((symbol, "1H"), []))
                     four_a = analyze_timeframe(data.get((symbol, "4H"), []))
                     fifteen_a = analyze_timeframe(data.get((symbol, "15m"), []))
@@ -1807,6 +1848,7 @@ def main():
         save_watchlist(watchlist)
         save_diagnostics(rejection_counts)
         save_alignment_audit(alignment_audit)
+        save_shadow_signals(shadow_signals)
 
         print("WATCHLIST: saved to watchlist.csv")
         print("DIAGNOSTICS: saved to scanner_diagnostics.csv")
