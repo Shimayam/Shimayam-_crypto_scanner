@@ -61,7 +61,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
           if ! git diff --cached --quiet; then
-            git commit -m "Update V4.8.0 historical trade performance data"
+            git commit -m "Update V4.9.0 historical trade performance data"
             git push
           else
             echo "No historical data changes to commit."
