@@ -19,6 +19,7 @@ REQUEST_TIMEOUT = 20
 
 OUTCOME_FIELDS = [
     "signal_id", "symbol", "direction", "score", "signal_time",
+    "entry_low", "entry_high", "entry_mid",
     "entry_time", "entry_price", "entry_price_basis", "stop_loss", "tp1", "tp2",
     "status", "tp1_time", "final_time", "final_result",
     "r_multiple", "resolution_note"
