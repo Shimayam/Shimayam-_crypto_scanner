@@ -1,4 +1,4 @@
-"""Walk-forward historical validation for Shimayam Scanner V4.7.
+"""Walk-forward historical validation for Shimayam Scanner V4.9.
 
 Uses only completed candles. Signals are evaluated at the close of each 15m
 bar with 1H/4H candles that had already closed at that moment. Results are
@@ -142,7 +142,7 @@ def simulate_signal(signal, future_candles, signal_close_ms):
 
 def main():
     print("=" * 68)
-    print("SHIMAYAM V4.7 WALK-FORWARD HISTORICAL VALIDATION")
+    print("SHIMAYAM V4.9 WALK-FORWARD HISTORICAL VALIDATION")
     print("Completed candles only | 15m signal | 1H/4H as-of alignment")
     print("Gross R only: fees, funding and slippage excluded")
     print("=" * 68)
@@ -251,7 +251,7 @@ def main():
     gross_profit_r = sum(float(t["r_multiple"]) for t in wins)
     gross_loss_r = abs(sum(float(t["r_multiple"]) for t in losses))
     summary = {
-        "version": "4.7.0",
+        "version": "4.9.0",
         "run_time_utc": datetime.now(timezone.utc).isoformat(),
         "markets_tested_excluding_btc": len(symbols) - 1,
         "signal_window_days": SIGNAL_WINDOW_DAYS,
