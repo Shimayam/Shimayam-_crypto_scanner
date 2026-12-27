@@ -1,4 +1,4 @@
-name: Shimayam Crypto Scanner V4.9.0
+name: Shimayam Crypto Scanner V4.9.1
 
 on:
   push:
@@ -45,7 +45,7 @@ jobs:
         run: |
           python -c "import requests; u='https://openapi.okx.com/api/v5/market/tickers'; r=requests.get(u,params={'instType':'SWAP'},timeout=30); print('HTTP Status:',r.status_code); r.raise_for_status(); j=r.json(); print('API Code:',j.get('code')); print('Message:',j.get('msg')); d=[x for x in j.get('data',[]) if x.get('instId')=='BTC-USDT-SWAP']; print('BTC Ticker:',d[0] if d else 'BTC-USDT-SWAP not found'); assert j.get('code')=='0' and d, 'OKX API test failed'; print('OKX CONNECTION SUCCESSFUL')"
 
-      - name: Run SHIMAYAM Crypto Scanner V4.9.0
+      - name: Run SHIMAYAM Crypto Scanner V4.9.1
         run: python Scanner_V4_6.py
 
       - name: Run V4.9 Historical Walk-Forward Backtest
@@ -61,7 +61,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
           if ! git diff --cached --quiet; then
-            git commit -m "Update V4.9.0 historical trade performance data"
+            git commit -m "Update V4.9.1 historical trade performance data"
             git push
           else
             echo "No historical data changes to commit."
