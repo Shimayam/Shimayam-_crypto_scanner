@@ -14,7 +14,7 @@ import requests
 
 
 # ============================================================
-#              SHIMAYAM CRYPTO SCANNER V4.7.0
+#              SHIMAYAM CRYPTO SCANNER V4.9.0
 #          ADVANCED MARKET STRUCTURE INTELLIGENCE
 # ============================================================
 
@@ -558,6 +558,34 @@ def calculate_atr(candles, period=14):
     return atr
 
 
+def classify_market_regime(efficiency_ratio, ema_separation_atr):
+    """Classify price action without changing the hard trend qualification gate."""
+    efficiency = max(0.0, min(1.0, number(efficiency_ratio)))
+    separation = max(0.0, number(ema_separation_atr))
+    if efficiency >= 0.35 and separation >= 0.15:
+        return "TRENDING"
+    if efficiency < 0.25 and separation < 0.15:
+        return "RANGING"
+    return "TRANSITIONAL"
+
+
+def is_quality_liquidity_sweep(direction, candle, atr, raw_sweep=True):
+    """Require meaningful rejection wick and close back through the swept level."""
+    if not raw_sweep or atr <= 0:
+        return False
+    candle_range = candle["high"] - candle["low"]
+    if candle_range <= 0:
+        return False
+    body = abs(candle["close"] - candle["open"])
+    if direction == "LONG":
+        wick = min(candle["open"], candle["close"]) - candle["low"]
+        close_position = (candle["close"] - candle["low"]) / candle_range
+        return close_position >= 0.60 and wick >= max(body * 0.50, candle_range * 0.15)
+    wick = candle["high"] - max(candle["open"], candle["close"])
+    close_position = (candle["close"] - candle["low"]) / candle_range
+    return close_position <= 0.40 and wick >= max(body * 0.50, candle_range * 0.15)
+
+
 # ============================================================
 #                 ADVANCED MARKET STRUCTURE
 # ============================================================
@@ -664,24 +692,25 @@ def analyze_timeframe(candles):
     # Wick through a reference level,
     # followed by a close back inside.
 
-    bullish_sweep = (
-
+    raw_bullish_sweep = (
         current["low"] < previous_low
-
         and price > previous_low
-
         and not bullish_bos
-
     )
 
-    bearish_sweep = (
-
+    raw_bearish_sweep = (
         current["high"] > previous_high
-
         and price < previous_high
-
         and not bearish_bos
+    )
 
+    # Reject weak wick-throughs that do not show a convincing close
+    # back inside the prior liquidity range.
+    bullish_sweep = is_quality_liquidity_sweep(
+        "LONG", current, atr, raw_bullish_sweep
+    )
+    bearish_sweep = is_quality_liquidity_sweep(
+        "SHORT", current, atr, raw_bearish_sweep
     )
 
     average_volume = (
@@ -744,20 +773,35 @@ def analyze_timeframe(candles):
 
     )
 
-    # Diagnostic-only four-component alignment audit.
-    # The strict 1H/4H qualification rule is intentionally unchanged.
-    bullish_alignment = sum((
+    # Separate the three structural EMA conditions from the EMA50 slope.
+    bullish_core_alignment = sum((
         price > current_ema20,
         current_ema20 > current_ema50,
         current_ema50 > current_ema200,
-        current_ema50 > ema50[-6],
     ))
-    bearish_alignment = sum((
+    bearish_core_alignment = sum((
         price < current_ema20,
         current_ema20 < current_ema50,
         current_ema50 < current_ema200,
-        current_ema50 < ema50[-6],
     ))
+    bullish_slope = current_ema50 > ema50[-6]
+    bearish_slope = current_ema50 < ema50[-6]
+    bullish_alignment = bullish_core_alignment + int(bullish_slope)
+    bearish_alignment = bearish_core_alignment + int(bearish_slope)
+
+    recent_closes = closes[-21:]
+    directional_path = sum(
+        abs(recent_closes[i] - recent_closes[i - 1])
+        for i in range(1, len(recent_closes))
+    )
+    efficiency_ratio = (
+        abs(recent_closes[-1] - recent_closes[0]) / directional_path
+        if directional_path > 0 else 0.0
+    )
+    ema_separation_atr = abs(current_ema20 - current_ema50) / atr
+    market_regime = classify_market_regime(
+        efficiency_ratio, ema_separation_atr
+    )
 
     return {
 
@@ -802,6 +846,20 @@ def analyze_timeframe(candles):
         "bullish_alignment": bullish_alignment,
 
         "bearish_alignment": bearish_alignment,
+
+        "bullish_core_alignment": bullish_core_alignment,
+
+        "bearish_core_alignment": bearish_core_alignment,
+
+        "bullish_slope": bullish_slope,
+
+        "bearish_slope": bearish_slope,
+
+        "efficiency_ratio": efficiency_ratio,
+
+        "ema_separation_atr": ema_separation_atr,
+
+        "market_regime": market_regime,
 
     }
 
@@ -968,6 +1026,21 @@ def calculate_score(
 
         elif btc_bias == "BULLISH":
             score -= 8
+
+    # Regime-aware scoring adjusts ranking, not eligibility.
+    if entry.get("market_regime") == "TRENDING":
+        score += 4
+    elif entry.get("market_regime") == "TRANSITIONAL":
+        score += 1
+    elif entry.get("market_regime") == "RANGING":
+        score -= 4
+
+    if direction == "LONG":
+        score += 2 * int(one_hour.get("bullish_slope", False))
+        score += 2 * int(four_hour.get("bullish_slope", False))
+    else:
+        score += 2 * int(one_hour.get("bearish_slope", False))
+        score += 2 * int(four_hour.get("bearish_slope", False))
 
     return max(
         0,
@@ -1204,10 +1277,15 @@ def evaluate_setup(symbol, data, btc_bias):
     else:
         return None, "REJECTED", (
             "1H/4H strict trend alignment missing | "
-            f"1H bull {one['bullish_alignment']}/4 "
-            f"bear {one['bearish_alignment']}/4 | "
-            f"4H bull {four['bullish_alignment']}/4 "
-            f"bear {four['bearish_alignment']}/4"
+            f"1H core bull {one['bullish_core_alignment']}/3 "
+            f"bear {one['bearish_core_alignment']}/3 "
+            f"(slope +{int(one['bullish_slope'])}/-{int(one['bearish_slope'])}) | "
+            f"4H core bull {four['bullish_core_alignment']}/3 "
+            f"bear {four['bearish_core_alignment']}/3 "
+            f"(slope +{int(four['bullish_slope'])}/-{int(four['bearish_slope'])}) | "
+            f"15m regime {entry['market_regime']} "
+            f"(ER {entry['efficiency_ratio']:.2f}, "
+            f"EMA gap {entry['ema_separation_atr']:.2f} ATR)"
         )
 
     score = calculate_score(direction, entry, one, four, btc_bias)
@@ -1404,7 +1482,7 @@ def main():
 
     print("                 SHIMAYAM CRYPTO SCANNER")
 
-    print("                              V4.8.0")
+    print("                              V4.9.0")
 
     print("=" * 72)
 
