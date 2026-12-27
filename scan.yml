@@ -22,4 +22,4 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run crypto scanner
-        run: python Scanner.py
+        run: python Scanner_V4_6.py
