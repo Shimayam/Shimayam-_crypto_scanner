@@ -1,5 +1,27 @@
 {
   "signals": {
+    "111af6726067ed18db82": {
+      "direction": "SHORT",
+      "entry_high": 0.5444606077933246,
+      "entry_low": 0.5438181766200261,
+      "entry_mid": 0.5441393922066753,
+      "entry_price": "",
+      "entry_price_basis": "",
+      "entry_time": "",
+      "final_result": "",
+      "final_time": "",
+      "r_multiple": "",
+      "resolution_note": "",
+      "score": 88,
+      "signal_id": "111af6726067ed18db82",
+      "signal_time": "2026-12-28T16:38:40.545664+00:00",
+      "status": "WAITING_ENTRY",
+      "stop_loss": 0.5530212155866492,
+      "symbol": "SUI-USDT-SWAP",
+      "tp1": 0.5308166571367144,
+      "tp1_time": "",
+      "tp2": 0.5219348337567405
+    },
     "27e7e21534e235fe2490": {
       "direction": "LONG",
       "entry_high": 32.90330372124683,
@@ -21,6 +43,28 @@
       "tp1": 33.71672348895251,
       "tp1_time": "2026-12-26T18:00:00+00:00",
       "tp2": 34.272027210199326
+    },
+    "3086307a38554e41a2e0": {
+      "direction": "SHORT",
+      "entry_high": 0.04687154067582918,
+      "entry_low": 0.04682537797251245,
+      "entry_mid": 0.04684845932417081,
+      "entry_price": "",
+      "entry_price_basis": "",
+      "entry_time": "",
+      "final_result": "",
+      "final_time": "",
+      "r_multiple": "",
+      "resolution_note": "",
+      "score": 88,
+      "signal_id": "3086307a38554e41a2e0",
+      "signal_time": "2026-12-28T16:38:40.545664+00:00",
+      "status": "WAITING_ENTRY",
+      "stop_loss": 0.04749308135165836,
+      "symbol": "DOGE-USDT-SWAP",
+      "tp1": 0.04588152628293948,
+      "tp1_time": "",
+      "tp2": 0.04523690425545193
     },
     "4e4e1212861175b8edcf": {
       "direction": "SHORT",
