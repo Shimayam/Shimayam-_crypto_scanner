@@ -88,6 +88,28 @@
       "tp1_time": "",
       "tp2": 37.91569473264844
     },
+    "ce111542782ca8e6f0ba": {
+      "direction": "SHORT",
+      "entry_high": 79.80493748182944,
+      "entry_low": 79.74518755451169,
+      "entry_mid": 79.77506251817056,
+      "entry_price": "",
+      "entry_price_basis": "",
+      "entry_time": "",
+      "final_result": "",
+      "final_time": "",
+      "r_multiple": "",
+      "resolution_note": "",
+      "score": 80,
+      "signal_id": "ce111542782ca8e6f0ba",
+      "signal_time": "2026-12-29T16:37:30.287061+00:00",
+      "status": "WAITING_ENTRY",
+      "stop_loss": 80.58987496365887,
+      "symbol": "CL-USDT-SWAP",
+      "tp1": 78.55284384993809,
+      "tp1_time": "",
+      "tp2": 77.73803140444977
+    },
     "f29805ee8c54b18ac9bd": {
       "direction": "SHORT",
       "entry_high": 37.94238997953716,
