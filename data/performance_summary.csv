@@ -1,5 +1,5 @@
 segment,signals_total,zone_touched_total,resolved_trades,tp2_count,stop_before_tp1,stop_after_tp1,tp2_rate_of_resolved,entry_zone_touch_rate
-ALL,7,6,5,0,4,1,0.0,85.71
+ALL,7,7,5,0,4,1,0.0,100.0
 LONG,,,1,0,0,1,0.0,
 SHORT,,,4,0,4,0,0.0,
 78-84,,,3,0,2,1,0.0,
