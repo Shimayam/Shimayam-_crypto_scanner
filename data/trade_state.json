@@ -88,6 +88,28 @@
       "tp1_time": "",
       "tp2": 37.91569473264844
     },
+    "8d13972c930ad2a02b11": {
+      "direction": "SHORT",
+      "entry_high": 0.41894294284766254,
+      "entry_low": 0.41597117145701246,
+      "entry_mid": 0.4174570571523375,
+      "entry_price": "",
+      "entry_price_basis": "",
+      "entry_time": "",
+      "final_result": "",
+      "final_time": "",
+      "r_multiple": "",
+      "resolution_note": "",
+      "score": 88,
+      "signal_id": "8d13972c930ad2a02b11",
+      "signal_time": "2026-12-30T05:41:41.109780+00:00",
+      "status": "WAITING_ENTRY",
+      "stop_loss": 0.45688588569532507,
+      "symbol": "BTW-USDT-SWAP",
+      "tp1": 0.35831381433785614,
+      "tp1_time": "",
+      "tp2": 0.31888498579486857
+    },
     "ce111542782ca8e6f0ba": {
       "direction": "SHORT",
       "entry_high": 79.80493748182944,
