@@ -103,11 +103,11 @@
       "score": 80,
       "signal_id": "ce111542782ca8e6f0ba",
       "signal_time": "2026-12-29T16:37:30.287061+00:00",
-      "status": "OPEN",
+      "status": "TP1_REACHED",
       "stop_loss": 80.58987496365887,
       "symbol": "CL-USDT-SWAP",
       "tp1": 78.55284384993809,
-      "tp1_time": "",
+      "tp1_time": "2026-12-30T01:00:00+00:00",
       "tp2": 77.73803140444977
     },
     "f29805ee8c54b18ac9bd": {
