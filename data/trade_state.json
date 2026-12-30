@@ -132,6 +132,28 @@
       "tp1_time": "2026-12-30T01:00:00+00:00",
       "tp2": 77.73803140444977
     },
+    "f02d0b063d5e762e6ab8": {
+      "direction": "LONG",
+      "entry_high": 155.79096973273488,
+      "entry_low": 155.74967675575502,
+      "entry_mid": 155.77032324424493,
+      "entry_price": "",
+      "entry_price_basis": "",
+      "entry_time": "",
+      "final_result": "",
+      "final_time": "",
+      "r_multiple": "",
+      "resolution_note": "",
+      "score": 91,
+      "signal_id": "f02d0b063d5e762e6ab8",
+      "signal_time": "2026-12-30T12:08:34.429915+00:00",
+      "status": "WAITING_ENTRY",
+      "stop_loss": 155.17935351151004,
+      "symbol": "SPCX-USDT-SWAP",
+      "tp1": 156.65677784334727,
+      "tp1_time": "",
+      "tp2": 157.24774757608216
+    },
     "f29805ee8c54b18ac9bd": {
       "direction": "SHORT",
       "entry_high": 37.94238997953716,
